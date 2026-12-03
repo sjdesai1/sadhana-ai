@@ -95,6 +95,7 @@ class ModelResult:
     calibration_error: float  # mean gap between predicted and observed rates across ten bins
     top_features: list[tuple[str, float]]
     scores: pd.DataFrame = field(repr=False)  # entity_id, patient_id, score
+    test_scores: pd.DataFrame = field(default_factory=pd.DataFrame, repr=False)  # held-out rows, for grading
 
     def metrics(self) -> dict:
         return {
@@ -226,5 +227,33 @@ def train_treatment_accept(data: dict[str, pd.DataFrame], today: date, ctx: dict
             "patient_id": open_items["patient_id"].to_numpy(),
             "score": clf(open_items),
         }
+    )
+    return result
+
+
+def train_churn(data: dict[str, pd.DataFrame], today: date, ctx: dict | None = None) -> ModelResult:
+    """Chance an active patient has no visit in the next 12 months: monthly snapshots of who was active, labeled
+    by whether they came back within a year; tested on the latest three snapshots whose year is over."""
+    first = data["appointments"]["date"].min().date()
+    snaps, d = [], add_months(date(first.year, first.month, 1), 12)
+    while d <= today:
+        snaps.append(d)
+        d = add_months(d, 1)
+    if snaps[-1] != today:
+        snaps.append(today)
+    rows = F.with_payer_dummies(F.churn_frame(data, snaps))
+    labeled = rows[rows["churned"].notna()]
+    last = labeled["snapshot"].max()
+    model, result = _fit_and_test(
+        "churn", labeled, "snapshot", "churned", F.CHURN_FEATURES,
+        last - pd.DateOffset(months=2), last - pd.DateOffset(months=5), recalibrate=True,
+    )  # fmt: skip
+    test = labeled[labeled["snapshot"] >= last - pd.DateOffset(months=2)]
+    result.test_scores = pd.DataFrame(
+        {"patient_id": test["patient_id"].to_numpy(), "snapshot": test["snapshot"].to_numpy(), "score": model(test)}
+    )
+    now = rows[rows["snapshot"].eq(pd.Timestamp(today))]
+    result.scores = pd.DataFrame(
+        {"entity_id": now["patient_id"].to_numpy(), "patient_id": now["patient_id"].to_numpy(), "score": model(now)}
     )
     return result

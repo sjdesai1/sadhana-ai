@@ -42,6 +42,12 @@ def main() -> None:
               f"${report.fee:,.0f} ({report.roi:.0f}x); margin ${report.margin_total:,.0f}")  # fmt: skip
         for r in report.recovered:
             print(f"  {r['source']}: {r['extra_bookings']:,.0f} extra visits, ${r['collected']:,.0f}")
+        if report.retention:
+            rt = report.retention
+            print(
+                f"  likely to leave: {rt['high_risk']:,} of {rt['active_patients']:,} active patients, "
+                f"${rt['high_risk_annual_value']:,.0f} margin a year; ${rt['value_at_risk']:,.0f} at risk overall"
+            )
         print(f"  front desk time saved: {report.desk['hours_saved']:.0f} hours\n  report: {out / 'report.html'}")
 
 

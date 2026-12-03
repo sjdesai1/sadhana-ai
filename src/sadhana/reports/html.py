@@ -74,6 +74,18 @@ def render(report: Report) -> str:
         if seg_rows
         else ""
     )
+    rt = r.get("retention") or {}
+    retention = (
+        f"<h2>Patients likely to leave</h2><p>{rt['high_risk']:,} of {rt['active_patients']:,} active patients have "
+        f"at least an even chance of no visit in the next year. Together they bring in about "
+        f"{_money(rt['high_risk_annual_value'])} in margin a year. Across all active patients, about "
+        f"{_money(rt['value_at_risk'])} of future margin is at risk. The {rt['call_list']:,} patients with the most "
+        f"at stake ({_money(rt['call_list_value'])}) are on the front desk's call list.</p>"
+        "<p class=note>The chance of leaving comes from visit history, open treatment and whether a next visit is "
+        "booked; never from language, address or sex. No patient sees a score.</p>"
+        if rt
+        else ""
+    )
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1"><title>Monthly report</title><style>{CSS}</style>
 </head><body><main>
@@ -95,6 +107,8 @@ Margin to the office after labor, lab and materials: {_money(r["margin_total"])}
 <p class=note>* Not measured against a holdout yet; see the notes.</p>
 
 {segments}
+
+{retention}
 
 <h2>The schedule in {escape(s["month"])}</h2>
 <table><tr><th></th><th class=n>{escape(s["month"])}</th><th class=n>Month before</th></tr>

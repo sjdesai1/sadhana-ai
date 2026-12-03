@@ -150,6 +150,21 @@ def office_next_best(office_id: str, limit: int = Query(50, ge=1, le=1000)) -> l
         ]
 
 
+@app.get("/offices/{office_id}/patients-at-risk")
+def office_patients_at_risk(office_id: str, limit: int = Query(50, ge=1, le=1000)) -> list[dict[str, Any]]:
+    """Active patients ranked by the value at risk if they leave: for the desk and dentist (make models first)."""
+    _synced_office(office_id)
+    with office_session(engine(), office_id) as conn:
+        rows = conn.execute(
+            text(
+                "SELECT patient_id, churn_risk, annual_value, lifetime_value, value_at_risk FROM patient_value "
+                "ORDER BY value_at_risk DESC, patient_id LIMIT :n"
+            ),
+            {"n": limit},
+        ).mappings()
+        return [{k: (v if k == "patient_id" else float(v)) for k, v in r.items()} for r in rows]
+
+
 def _plain(row: Any) -> dict[str, Any]:
     out = {}
     for k, v in row.items():

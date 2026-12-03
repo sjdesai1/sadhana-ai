@@ -5,5 +5,8 @@
   "refill_without_sadhana": 0.25,
   "refill_note": "Assumed share of freed slots the desk would have refilled anyway; until measured, refill value is counted only for the rest",
   "minutes_saved": {"reply_handled": 2.0, "message_sent": 1.0, "confirmation": 3.0},
-  "minutes_note": "Front desk minutes a text the agent handled would have taken by phone"
+  "minutes_note": "Front desk minutes a text the agent handled would have taken by phone",
+  "churn_high_risk": 0.5,
+  "churn_call_list": 50,
+  "churn_note": "High risk: at least an even chance of no visit in the next 12 months. The call list is the patients with the most value at risk, for the desk or the dentist to reach personally"
 }

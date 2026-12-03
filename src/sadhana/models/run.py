@@ -11,11 +11,17 @@ from sadhana.benefits.engine import BenefitsEngine
 from sadhana.config import settings
 from sadhana.data.db import office_session, setup_office
 from sadhana.data.schema import model_runs, next_best, scores
-from sadhana.models import features
+from sadhana.models import features, value
 from sadhana.models import next_best as nb
-from sadhana.models.train import ModelResult, train_missed_visit, train_recall_self_book, train_treatment_accept
+from sadhana.models.train import (
+    ModelResult,
+    train_churn,
+    train_missed_visit,
+    train_recall_self_book,
+    train_treatment_accept,
+)
 
-MODELS = (train_missed_visit, train_recall_self_book, train_treatment_accept)
+MODELS = (train_missed_visit, train_recall_self_book, train_treatment_accept, train_churn)
 
 
 def office_context(office: dict, today: date, payers: set[str]) -> dict:
@@ -69,6 +75,8 @@ def run_office(engine: Engine, office_id: str, today: date) -> list[ModelResult]
         accept = next(r for r in results if r.model == "treatment_accept").scores
         plan = data["plan"][data["plan"]["status"].isin(features.OPEN_STATUSES)]
         picks = nb.pick(plan, accept, ctx["fees"], consent, year_end)
+        churn = next(r for r in results if r.model == "churn").scores
+        value.save(conn, office_id, value.compute(conn, office, churn, today))
         conn.execute(text("DELETE FROM next_best"))
         if len(picks):
             conn.execute(

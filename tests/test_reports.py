@@ -86,6 +86,13 @@ def test_page_and_endpoints(report) -> None:
     assert page.status_code == 200 and page.headers["content-type"].startswith("text/html")
 
 
+def test_report_shows_who_is_likely_to_leave(report) -> None:
+    rt = report.retention
+    assert 0 < rt["high_risk"] < rt["active_patients"]
+    assert 0 < rt["call_list_value"] <= rt["value_at_risk"]
+    assert "Patients likely to leave" in render(report)
+
+
 def test_report_is_empty_before_any_outreach(engine, report) -> None:
     with office_session(engine, OFFICE) as conn:
         for t in OUTREACH_TABLES:

@@ -29,14 +29,15 @@ Product versions (v1 launch, then v2 to v5), pricing and verticals: `docs/strate
 - Milestone 9 (reports): done (the monthly office report and the return on the fee)
 - Simulator tuned to published benchmarks (docs/12_benchmarks.md)
 - Lift by segment, likely ranges on recovered, a better-regularized missed-visit model
-- Last updated with: item 2, lift by segment
+- Churn model, lifetime value and value at risk per patient, the call list, a report section
+- Last updated with: item 3, churn and lifetime value
 
 ## Next
 
-Stage 1, before demo mode (product v1). Each item adds its own scorecard checks:
+Stage 1, before demo mode (product v1). Each item adds its own scorecard checks (22 items):
 1. Simulator tuned to published benchmarks: done
 2. Outreach lift by segment: done (docs/13_m10_segments.md), with honest ranges on recovered revenue
-3. Churn and lifetime value: active patients likely to leave, ranked by what they are worth
+3. Churn and lifetime value: done (docs/14_m11_churn.md), active patients likely to leave, ranked by value at risk
 4. Uplift model: contact the patients outreach actually moves, from the holdout data
 5. Market report: census moves and income, daytime workers, CDC dental visit rates, dental shortage areas, new
    housing, nearby dentists and new openings, transit, insurance mix; free public sources (paid ones are v4)
@@ -59,6 +60,10 @@ Stage 1, before demo mode (product v1). Each item adds its own scorecard checks:
 18. Doctor exam routing during hygiene visits
 19. Reason codes: every suggestion shows its top reasons in plain words
 20. Closure rebooking: a storm closure rebooks everyone affected in one go
+21. Win-back for lapsed patients: no visit in 18 months or more, a "come back in" cleaning campaign with its own
+    holdout and measured lift, ranked by lifetime value; patients the office marked as gone are never contacted
+22. Review requests: a text after a completed visit asking for a Google review; every patient asked, never only
+    the happy ones (Google bans review gating); no reply from the office that confirms someone is a patient
 
 Then demo mode, then pilot readiness, which closes stage 1.
 
