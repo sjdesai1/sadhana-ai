@@ -28,8 +28,8 @@ def load(conn: Connection) -> dict[str, pd.DataFrame]:
     patients = _frame(
         conn,
         """
-        SELECT p.patient_id, p.birth_date, p.payer, p.secondary_payer, p.phone_type, p.email_on_file,
-               p.sms_consent, p.marketing_consent, p.preferred_time, p.guardian_id,
+        SELECT p.patient_id, p.household_id, p.birth_date, p.payer, p.secondary_payer, p.phone_type,
+               p.email_on_file, p.sms_consent, p.marketing_consent, p.preferred_time, p.guardian_id,
                coalesce(pe.maintenance, false) AS perio_maintenance
         FROM patients p LEFT JOIN perio pe USING (patient_id)
         ORDER BY p.patient_id
@@ -210,6 +210,61 @@ RECALL_FEATURES = [
     "age", "has_secondary", "cell_phone", "email", "texts_ok", "is_child_record", "perio_maintenance",
     "prior_visits", "prior_completed", "prior_no_shows", "prior_late_cancels", "prior_miss_rate",
     "days_since_last_visit", "tenure_days", "days_overdue", "month", "payer_cash", "payer_medicaid",
+]  # fmt: skip
+
+
+def churn_frame(data: dict[str, pd.DataFrame], snapshots: list[date], horizon_days: int = 365) -> pd.DataFrame:
+    """One row per (patient, snapshot) for active patients: a completed visit in the 18 months before. `churned` =
+    no completed visit in the next `horizon_days` (NaN when that window is not over yet)."""
+    appts = data["appointments"]
+    done = appts[appts["status"].eq("completed")]
+    last_day = done["date"].max()
+    plan = data["plan"]
+    static = _patient_static(data["patients"])
+    households = data["patients"][["patient_id", "household_id"]]
+    frames = []
+    for snap in snapshots:
+        t = pd.Timestamp(snap)
+        before = done[done["date"] < t]
+        last = before.groupby("patient_id")["date"].max()
+        active = last[(t - last).dt.days <= 548]
+        if active.empty:
+            continue
+        snap_df = static[static["patient_id"].isin(active.index)].assign(snapshot=t)
+        after = set(done[(done["date"] >= t) & (done["date"] < t + pd.Timedelta(days=horizon_days))]["patient_id"])
+        over = t + pd.Timedelta(days=horizon_days) <= last_day
+        snap_df["churned"] = (~snap_df["patient_id"].isin(after)).astype(float) if over else np.nan
+        live = appts[(appts["booked_on"] < t) & (appts["date"] >= t)]
+        live = live[~(live["status"].eq("cancelled") & (live["status_on"] < t))]
+        snap_df["has_booking"] = snap_df["patient_id"].isin(set(live["patient_id"])).astype(int)
+        # the rest of the household: share still active (families move and switch dentists together)
+        hh = households.merge(last.rename("hh_last"), left_on="patient_id", right_index=True, how="left")
+        hh["hh_active"] = ((t - hh["hh_last"]).dt.days <= 548).astype(int)
+        size = hh.groupby("household_id")["patient_id"].transform("size")
+        act = hh.groupby("household_id")["hh_active"].transform("sum")
+        hh["household_others"] = size - 1
+        hh["household_others_active"] = np.where(size > 1, (act - hh["hh_active"]) / (size - 1).clip(lower=1), 1.0)
+        snap_df = snap_df.merge(hh[["patient_id", "household_others", "household_others_active"]], on="patient_id")
+        p = plan[plan["diagnosed_on"] < t]
+        declined = p[p["status"].eq("declined") & (p["status_on"] < t)].groupby("patient_id").size()
+        open_ = p[~p["status"].isin(("completed", "declined", "referred")) | (p["status_on"] >= t)]
+        snap_df["declined_items"] = snap_df["patient_id"].map(declined).fillna(0)
+        snap_df["open_items"] = snap_df["patient_id"].map(open_.groupby("patient_id").size()).fillna(0)
+        frames.append(snap_df)
+    rows = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+    if rows.empty:
+        return rows
+    rows = pd.concat([rows, _history(appts, rows, "snapshot"), _recent(appts, rows, "snapshot")], axis=1)
+    rows["age"] = (rows["snapshot"] - rows["birth_date"]).dt.days / 365.25
+    return rows
+
+
+CHURN_FEATURES = [
+    "age", "has_secondary", "cell_phone", "email", "texts_ok", "is_child_record", "perio_maintenance",
+    "prior_visits", "prior_completed", "prior_no_shows", "prior_late_cancels", "prior_miss_rate",
+    "days_since_last_visit", "tenure_days", "last_visit_missed", "misses_last3", "days_since_last_miss",
+    "prior_cancels", "has_booking", "household_others", "household_others_active", "declined_items", "open_items",
+    "payer_cash", "payer_medicaid",
 ]  # fmt: skip
 
 

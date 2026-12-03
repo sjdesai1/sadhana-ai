@@ -6,6 +6,11 @@ each minor version is a finished milestone.
 ## [Unreleased]
 
 ### Added
+- Churn and lifetime value: a churn model (no visit in the next 12 months, for active patients), annual and
+  lifetime value with value at risk per patient in `patient_value`, `/offices/{id}/patients-at-risk`, a
+  "Patients likely to leave" report section; scorecard checks against the hidden record of who left
+  (docs/14_m11_churn.md)
+
 - The scorecard (`make evals`): simulates the demo offices, the three hidden test offices, a recession, a
   competitor, a payer cut and an office with heavy no-shows; runs the whole product on each and grades it
   against hidden truth and the rules; `configs/evals.json`, `outputs/evals/scorecard.md`,

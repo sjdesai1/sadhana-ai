@@ -47,6 +47,7 @@ class Report:
     insurance: Row = field(default_factory=dict)
     next_90: Row = field(default_factory=dict)
     segments: list[Row] = field(default_factory=list)  # outreach lift for new, established and lapsed patients
+    retention: Row = field(default_factory=dict)  # active patients likely to leave within a year, and their value
     notes: list[str] = field(default_factory=list)
 
     @property
@@ -83,6 +84,7 @@ class Report:
             "desk": self.desk,
             "insurance": self.insurance,
             "next_90": self.next_90,
+            "retention": self.retention,
             "segments": self.segments,
             "notes": self.notes,
         }
@@ -273,6 +275,27 @@ def build_report(engine: Engine, office_id: str, today: date) -> Report:
             "benefits_resetting_dec_31": round(float(benefits[0]), 2),
             "patients_with_benefits_left": int(benefits[1]),
         }
+        r = conn.execute(
+            text(
+                "SELECT count(*), count(*) FILTER (WHERE churn_risk >= :h), coalesce(sum(value_at_risk), 0), "
+                "coalesce(sum(value_at_risk) FILTER (WHERE churn_risk >= :h), 0), "
+                "coalesce(sum(annual_value) FILTER (WHERE churn_risk >= :h), 0) FROM patient_value"
+            ),
+            {"h": cfg["churn_high_risk"]},
+        ).one()
+        if r[0]:
+            top = conn.execute(
+                text(
+                    "SELECT count(*), coalesce(sum(value_at_risk), 0) FROM (SELECT value_at_risk FROM patient_value "
+                    "ORDER BY value_at_risk DESC LIMIT :n) x"
+                ),
+                {"n": cfg["churn_call_list"]},
+            ).one()
+            report.retention = {"active_patients": int(r[0]), "high_risk": int(r[1]),
+                                "value_at_risk": round(float(r[2]), 2), "high_risk_value": round(float(r[3]), 2),
+                                "high_risk_annual_value": round(float(r[4]), 2), "call_list": int(top[0]),
+                                "call_list_value": round(float(top[1]), 2),
+                                "high_risk_threshold": cfg["churn_high_risk"]}  # fmt: skip
     with engine.connect() as conn:
         report.segments = [
             {

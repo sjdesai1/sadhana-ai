@@ -7,16 +7,17 @@
 
 ## Product versions
 - v1: schedule recovery. Recall, treatment follow-up, slot optimizer, 90-day plan, outreach with measured lift,
-  replies and refill, the front desk queue, the monthly report, payer rates from paid claims, plus the 20 items in
+  replies and refill, the front desk queue, the monthly report, payer rates from paid claims, plus the 22 items in
   `docs/STATUS.md` (segments, churn and lifetime value, uplift, market report, year-end push and January restart,
   family scheduling, waitlist, scorecards and fee check, huddle sheet and alerts, owner digest, cosmetic interest,
   same-day treatment, insurance-aware booking, slot holds, reminders by risk, exam routing, reason codes, closure
-  rebooking)
+  rebooking, win-back for lapsed patients, review requests)
 - v2: insurance verification, patient collections; fee tuning, missed billing (documented work only, with
   over-coding flags), leak and embezzlement detection, message testing (wording, time, channel), staffing
   suggestions, the ideal weekly template, lab case timing, recall intervals by risk (dentist sets), room and
   assistant scheduling, deposits for repeat no-shows (policy suggestion), post-procedure check-ins, online forms,
-  a self-booking link, data export
+  a self-booking link, data export, missed-call text-back (needs the office's phone system; the same connection
+  the v3 receptionist uses)
 - v3: AI receptionist, claims and denials, payments and financing, membership plans for uninsured patients,
   chairside treatment presentation with exact out-of-pocket and financing, referrals kept in house
 - v4: benchmarks across offices, staffing marketplace, supply ordering, practice valuation for private equity and

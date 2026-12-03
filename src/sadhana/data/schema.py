@@ -295,6 +295,18 @@ next_best = Table(  # the one open item most worth raising with each patient, re
     Column("scored_at", DateTime(timezone=True), server_default=func.now()),
 )
 
+patient_value = Table(  # chance each active patient leaves within a year, what they are worth, what is at risk
+    "patient_value",
+    metadata,
+    _office(),
+    Column("patient_id", String(16), primary_key=True),
+    Column("churn_risk", Numeric(6, 4)),
+    Column("annual_value", MONEY),
+    Column("lifetime_value", MONEY),
+    Column("value_at_risk", MONEY),
+    Column("scored_at", DateTime(timezone=True), server_default=func.now()),
+)
+
 slot_plan = Table(  # who to offer each open slot in the next two weeks, refreshed nightly
     "slot_plan",
     metadata,

@@ -143,7 +143,16 @@ def _model_metrics(engine: Engine, label: str, sim: Sim, m: Row) -> None:
     recall = results["recall_self_book"].scores
     if recall["patient_id"].isin(lapsed).nunique() == 2:
         m["models.recall_self_book.lapsed_auc"] = roc_auc_score(recall["patient_id"].isin(lapsed), -recall["score"])
-    feats = F.MISSED_FEATURES + F.RECALL_FEATURES + F.TREATMENT_FEATURES
+    # churn against the hidden record: had the patient left or quietly lapsed by a year after the snapshot?
+    gone = {f.patient_id: min(d for d in (f.left_on, f.lapsed_on) if d) for f in sim.flows if f.left_on or f.lapsed_on}
+    ts = results["churn"].test_scores
+    if len(ts):
+        snap = pd.to_datetime(ts["snapshot"])
+        when = pd.to_datetime(ts["patient_id"].map(gone))
+        left = when <= snap + pd.Timedelta(days=365)  # gone within the year, or already gone and the office never heard
+        if left.nunique() == 2:
+            m["models.churn.truth_auc"] = roc_auc_score(left, ts["score"])
+    feats = F.MISSED_FEATURES + F.RECALL_FEATURES + F.TREATMENT_FEATURES + F.CHURN_FEATURES
     m["models.protected_inputs"] = sum(1 for f in feats if any(p in f for p in PROTECTED))
 
 

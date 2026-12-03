@@ -75,7 +75,7 @@ def test_scores_cover_what_is_open_today(engine, solo_models) -> None:
         runs = conn.execute(
             text("SELECT count(DISTINCT model) FROM sadhana_meta.model_runs WHERE office_id = 'solo_manhattan'")
         ).scalar()
-    assert runs == 3
+    assert runs == 4
 
 
 def test_history_features_only_look_backward(engine, synced) -> None:
@@ -170,3 +170,49 @@ def test_next_best_endpoint(engine, group_models) -> None:
     assert len(rows) == 10
     values = [r["expected_value"] for r in rows]
     assert values == sorted(values, reverse=True) and all(r["reason"] for r in rows)
+
+
+def test_churn_model_flags_who_stops_coming(solo_models) -> None:
+    r = solo_models["churn"]
+    assert r.auc > 0.7 and r.calibration_error < 0.06
+    assert 0.15 < r.base_rate < 0.6
+    assert not {f for f in F.CHURN_FEATURES if any(x in f for x in FORBIDDEN)}
+
+
+def test_churn_scores_match_the_hidden_record_of_who_left(solo_models, solo_sim) -> None:
+    gone = {
+        f.patient_id: min(d for d in (f.left_on, f.lapsed_on) if d) for f in solo_sim.flows if f.left_on or f.lapsed_on
+    }
+    ts = solo_models["churn"].test_scores
+    snap = pd.to_datetime(ts["snapshot"])
+    when = pd.to_datetime(ts["patient_id"].map(gone))
+    left = when <= snap + pd.Timedelta(days=365)  # gone within the year, or already gone and the office never heard
+    assert left.sum() > 20
+    assert roc_auc_score(left, ts["score"]) > 0.65
+
+
+def test_patient_value_ranks_what_is_at_risk(engine, solo_models) -> None:
+    with office_session(engine, "solo_manhattan") as conn:
+        rows = pd.DataFrame(
+            conn.execute(
+                text("SELECT churn_risk, annual_value, lifetime_value, value_at_risk FROM patient_value")
+            ).all()
+        ).astype(float)
+    assert len(rows) == len(solo_models["churn"].scores)
+    assert rows["churn_risk"].between(0, 1).all() and (rows["annual_value"] >= 0).all()
+    # three years at most, so lifetime is never more than three years of value, and at risk never more than lifetime
+    assert (rows["lifetime_value"] <= rows["annual_value"] * 3 + 0.01).all()
+    assert (rows["value_at_risk"] <= rows["lifetime_value"] + 0.01).all()
+    assert rows["annual_value"].median() > 50
+
+
+def test_patients_at_risk_endpoint(engine, solo_models) -> None:
+    from fastapi.testclient import TestClient
+
+    from sadhana.api.main import app
+
+    rows = TestClient(app).get("/offices/solo_manhattan/patients-at-risk?limit=10").json()
+    assert len(rows) == 10
+    values = [r["value_at_risk"] for r in rows]
+    assert values == sorted(values, reverse=True)
+    assert set(rows[0]) == {"patient_id", "churn_risk", "annual_value", "lifetime_value", "value_at_risk"}
