@@ -6,6 +6,12 @@ each minor version is a finished milestone.
 ## [Unreleased]
 
 ### Added
+- Uplift model: who outreach moves, learned from the outreach group against the holdout (logistic regression
+  with contacted interactions, calibrated); used to order outreach only when it beats the usual order and the
+  segment rule on patients it was not fit on; `uplift_scores`, `sadhana_meta.uplift_models`, "Who outreach moves"
+  in the report, scorecard checks against the hidden truth (docs/15_m12_uplift.md)
+- v1 adds win-back for lapsed patients and review requests (items 21-22); missed-call text-back in v2
+
 - Churn and lifetime value: a churn model (no visit in the next 12 months, for active patients), annual and
   lifetime value with value at risk per patient in `patient_value`, `/offices/{id}/patients-at-risk`, a
   "Patients likely to leave" report section; scorecard checks against the hidden record of who left

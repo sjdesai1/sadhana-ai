@@ -42,6 +42,12 @@ def main() -> None:
               f"${report.fee:,.0f} ({report.roi:.0f}x); margin ${report.margin_total:,.0f}")  # fmt: skip
         for r in report.recovered:
             print(f"  {r['source']}: {r['extra_bookings']:,.0f} extra visits, ${r['collected']:,.0f}")
+        for u in report.uplift:
+            if u["top_half_lift"] is not None:
+                print(
+                    f"  who outreach moves, {u['lift_group']}: top half {u['top_half_lift']:+.1%}, rest "
+                    f"{u['bottom_half_lift']:+.1%}; {'used' if u['trusted'] else 'not used yet'}"
+                )
         if report.retention:
             rt = report.retention
             print(

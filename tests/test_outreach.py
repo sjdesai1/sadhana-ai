@@ -5,6 +5,7 @@ Needs Postgres (make up); skips locally without it, required in CI.
 
 from pathlib import Path
 
+import numpy as np
 import pytest
 from sqlalchemy import text
 
@@ -173,3 +174,35 @@ def test_outreach_and_inbound_endpoints(engine, pilot) -> None:
     r = client.post(f"/offices/{OFFICE}/inbound", json={"contact_id": contact, "body": "START"}).json()
     assert r["action"] == "opt_in"
     assert client.post(f"/offices/{OFFICE}/inbound", json={"contact_id": "nobody", "body": "hi"}).status_code == 404
+
+
+def test_uplift_model_is_graded_and_only_used_when_it_beats_the_simple_rule(engine, pilot) -> None:
+    from scipy.stats import spearmanr
+
+    from sadhana.agents import uplift
+    from sadhana.agents.outreach import OutreachAgent
+    from sadhana.messaging.policy import load_settings
+
+    result, sim_dir = pilot
+    groups = {g.lift_group: g for g in result.uplift}
+    assert set(groups) == {"recall", "treatment"}
+    truth = responses.load_truth(sim_dir)
+    cfg = responses.load_settings(settings.configs_dir)
+    with office_session(engine, OFFICE) as conn:
+        trusted = uplift.trusted_scores(conn)
+        cands = uplift.candidates(conn, result.days[-1])
+        for name, g in groups.items():
+            if g.trusted:
+                # a model outreach uses must match how much outreach really moves each patient
+                c = cands[cands["lift_group"].eq(name) & cands["patient_id"].isin(trusted[name])]
+                true = [np.subtract(*responses.chances(truth[p], name, name, "sms", cfg, s)[::-1])
+                        for p, s in zip(c["patient_id"], c["segment"], strict=True)]  # fmt: skip
+                assert spearmanr(c["patient_id"].map(trusted[name]), true)[0] > 0.1
+            else:
+                assert name not in trusted
+        office = conn.execute(text("SELECT config FROM sadhana_meta.offices WHERE office_id = :o"),
+                              {"o": OFFICE}).scalar_one()  # fmt: skip
+        agent = OutreachAgent(conn, office, load_settings(settings.configs_dir), SIM_TODAY)
+    if "recall" in trusted:  # next month's outreach contacts the patients it moves most first
+        order = agent.recall["patient_id"].map(trusted["recall"]).dropna().to_numpy()
+        assert (np.diff(order) <= 0).all()

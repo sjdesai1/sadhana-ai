@@ -307,6 +307,19 @@ patient_value = Table(  # chance each active patient leaves within a year, what 
     Column("scored_at", DateTime(timezone=True), server_default=func.now()),
 )
 
+uplift_scores = Table(  # how much outreach is expected to move each patient outreach could reach next
+    "uplift_scores",
+    metadata,
+    _office(),
+    Column("patient_id", String(16), primary_key=True),
+    Column("lift_group", String(16), primary_key=True),  # recall or treatment
+    Column("uplift", Numeric(6, 4)),  # chance if contacted - chance if left alone
+    Column("p_contacted", Numeric(6, 4)),
+    Column("p_alone", Numeric(6, 4)),
+    Column("trusted", Boolean),  # the group's model beat the segment rule; outreach uses the order only then
+    Column("scored_at", DateTime(timezone=True), server_default=func.now()),
+)
+
 slot_plan = Table(  # who to offer each open slot in the next two weeks, refreshed nightly
     "slot_plan",
     metadata,
@@ -586,6 +599,26 @@ lift_estimates = Table(  # measured effect of outreach, outreach group vs holdou
     Column("ci_low", Numeric(6, 4)),
     Column("ci_high", Numeric(6, 4)),
     Column("measured_at", DateTime(timezone=True), server_default=func.now()),
+)
+
+uplift_models = Table(  # each uplift model fit, graded on data it was not fit on against the segment rule
+    "uplift_models",
+    meta,
+    Column("id", BigInteger, primary_key=True, autoincrement=True),
+    Column("office_id", String(64), nullable=False, index=True),
+    Column("lift_group", String(16), nullable=False),
+    Column("as_of", Date),
+    Column("n_outreach", Integer),
+    Column("n_holdout", Integer),
+    Column("qini_model", Numeric(10, 6)),
+    Column("qini_segment", Numeric(10, 6)),
+    Column("qini_usual", Numeric(10, 6)),  # the order outreach uses without the model
+    Column("confidence", Numeric(6, 4)),  # share of bootstrap resamples where the model's order beats the usual
+    Column("top_half_lift", Numeric(6, 4)),  # observed: outreach rate - holdout rate in the model's top half
+    Column("bottom_half_lift", Numeric(6, 4)),
+    Column("trusted", Boolean),  # outreach orders this group by the model only when true
+    Column("reason", Text),
+    Column("fit_at", DateTime(timezone=True), server_default=func.now()),
 )
 
 eval_runs = Table(  # each scorecard run: one office or scenario, graded against hidden truth

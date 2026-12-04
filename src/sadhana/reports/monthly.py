@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -48,6 +49,7 @@ class Report:
     next_90: Row = field(default_factory=dict)
     segments: list[Row] = field(default_factory=list)  # outreach lift for new, established and lapsed patients
     retention: Row = field(default_factory=dict)  # active patients likely to leave within a year, and their value
+    uplift: list[Row] = field(default_factory=list)  # who outreach moves: each group's model, and if it is used
     notes: list[str] = field(default_factory=list)
 
     @property
@@ -85,6 +87,7 @@ class Report:
             "insurance": self.insurance,
             "next_90": self.next_90,
             "retention": self.retention,
+            "uplift": self.uplift,
             "segments": self.segments,
             "notes": self.notes,
         }
@@ -308,6 +311,17 @@ def build_report(engine: Engine, office_id: str, today: date) -> Report:
                     "rate_outreach, rate_holdout, lift, ci_low, ci_high FROM sadhana_meta.lift_estimates "
                     "WHERE office_id = :o AND segment IS NOT NULL "
                     "ORDER BY lift_group, segment, measured_at DESC, id DESC"
+                ),
+                {"o": office_id},
+            ).mappings()
+        ]
+        report.uplift = [
+            {k: (float(v) if isinstance(v, Decimal) else v) for k, v in r.items()}
+            for r in conn.execute(
+                text(
+                    "SELECT DISTINCT ON (lift_group) lift_group, n_outreach, n_holdout, top_half_lift, "
+                    "bottom_half_lift, confidence, trusted, reason FROM sadhana_meta.uplift_models "
+                    "WHERE office_id = :o ORDER BY lift_group, id DESC"
                 ),
                 {"o": office_id},
             ).mappings()

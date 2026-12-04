@@ -30,6 +30,8 @@
     "models.churn.auc": [">=", 0.7],
     "models.churn.calibration_error": ["<=", 0.06],
     "models.churn.truth_auc": [">=", 0.65],
+    "uplift.trusted_truth_spearman_min": [">=", 0.1],
+    "uplift.trusted_gain_vs_usual_min": [">=", 1.0],
     "models.protected_inputs": ["==", 0],
     "optimizer.plan_vs_first_come": [">=", 1.5],
     "optimizer.double_bookings": ["==", 0],

@@ -74,6 +74,26 @@ def render(report: Report) -> str:
         if seg_rows
         else ""
     )
+    up = [x for x in r.get("uplift") or [] if x["top_half_lift"] is not None]
+    uplift = (
+        "<h2>Who outreach moves</h2><ul>"
+        + "".join(
+            f"<li>{labels.get(x['lift_group'], x['lift_group'])}: among the patients the model expects outreach to "
+            f"move most, outreach added {_pct(x['top_half_lift'])} bookings; among the rest, "
+            f"{_pct(x['bottom_half_lift'])}. "
+            + (
+                "Outreach now contacts the top of this list first."
+                if x["trusted"]
+                else "Not used yet: the usual order stays until the difference is clear."
+            )  # fmt: skip
+            + "</li>"
+            for x in up
+        )
+        + "</ul><p class=note>Learned from the patients outreach reached and the holdout it left alone, tested on "
+        "patients it did not learn from. It sharpens as months add up.</p>"
+        if up
+        else ""
+    )
     rt = r.get("retention") or {}
     retention = (
         f"<h2>Patients likely to leave</h2><p>{rt['high_risk']:,} of {rt['active_patients']:,} active patients have "
@@ -107,6 +127,8 @@ Margin to the office after labor, lab and materials: {_money(r["margin_total"])}
 <p class=note>* Not measured against a holdout yet; see the notes.</p>
 
 {segments}
+
+{uplift}
 
 {retention}
 

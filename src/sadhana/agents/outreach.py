@@ -16,10 +16,11 @@ from dataclasses import dataclass
 from datetime import date, time, timedelta
 from typing import Any
 
+import numpy as np
 import pandas as pd
 from sqlalchemy import Connection, insert, text
 
-from sadhana.agents import desk
+from sadhana.agents import desk, uplift
 from sadhana.data.schema import messages, outreach_targets
 from sadhana.messaging.policy import Policy
 from sadhana.messaging.templates import language_code, render
@@ -117,13 +118,25 @@ class OutreachAgent:
             "SELECT appt_id, patient_id, date, start FROM at_risk_visits ORDER BY value_at_risk DESC, appt_id"
         )
         self.next_best = q(
-            "SELECT patient_id, plan_id, code, expected_value, benefits_this_year FROM next_best "
+            "SELECT patient_id, plan_id, code, value, expected_value, benefits_this_year FROM next_best "
             "ORDER BY expected_value DESC, patient_id"
         )
         self.recall = q(
             "SELECT patient_id, score FROM scores WHERE model = 'recall_self_book' ORDER BY score, patient_id"
         )
         self.first_day = None
+        self.uplift = uplift.trusted_scores(conn)
+        if "recall" in self.uplift and len(self.recall):  # contact first the patients outreach moves most
+            u = self.uplift["recall"]
+            self.recall["u"] = self.recall["patient_id"].map(u).fillna(min(u.values()))
+            self.recall = self.recall.sort_values(["u", "patient_id"], ascending=[False, True]).drop(columns="u")
+        if "treatment" in self.uplift and len(
+            self.next_best
+        ):  # what outreach adds: item value x how much it moves them
+            u = self.uplift["treatment"]
+            moved = self.next_best["patient_id"].map(u).fillna(float(np.mean(list(u.values())))).clip(lower=0)
+            self.next_best["v"] = self.next_best["value"].astype(float) * moved
+            self.next_best = self.next_best.sort_values(["v", "patient_id"], ascending=[False, True]).drop(columns="v")
 
     def _history(self, day: date) -> tuple[Policy, set[tuple[str, str]]]:
         policy = load_policy(self.conn, self.s, self.patients, day)
