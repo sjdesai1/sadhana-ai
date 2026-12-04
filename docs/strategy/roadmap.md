@@ -22,7 +22,8 @@
   chairside treatment presentation with exact out-of-pocket and financing, referrals kept in house
 - v4: benchmarks across offices, staffing marketplace, supply ordering, practice valuation for private equity and
   dental groups, accounting connection (overhead against similar offices), marketing attribution, dashboards for
-  dental groups, paid market data (search demand, competitor reviews and prices, mobility), de-identified
+  dental groups, an uplift model pooled across offices (one office's holdout is too small to learn who outreach
+  moves; docs/15_m12_uplift.md), paid market data (search demand, competitor reviews and prices, mobility), de-identified
   benchmarks (only with BAAs, proper de-identification and counsel)
 - v5: own PMS, and the full stack for each vertical
 

@@ -55,6 +55,15 @@ def main() -> None:
         segs = [e for e in r.estimates if e["segment"] and e["lift_group"] != "confirm"]
         if segs:
             print("  by segment: " + "; ".join(f"{e['lift_group']} {e['segment']} {e['lift']:.0%}" for e in segs))
+        for u in r.uplift:
+            if u.model is None:
+                print(f"  uplift {u.lift_group}: {u.reason}")
+                continue
+            terms = ", ".join(f"{k} {'+' if v > 0 else '-'}" for k, v in u.top_terms[:3])
+            print(
+                f"  uplift {u.lift_group}: top half {u.top_half_lift:+.1%} vs rest {u.bottom_half_lift:+.1%}, "
+                f"sure {u.confidence:.0%}; {'used' if u.trusted else 'not used'} ({u.reason}); moves most: {terms}"
+            )
 
 
 if __name__ == "__main__":

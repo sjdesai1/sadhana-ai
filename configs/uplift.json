@@ -1,0 +1,11 @@
+{
+  "note": "Who outreach actually moves, learned from the holdout. Used to order outreach only when it beats ranking by segment on data it was not fit on",
+  "groups": ["recall", "treatment"],
+  "min_outreach": 200,
+  "min_holdout": 300,
+  "folds": 5,
+  "bootstrap": 200,
+  "min_confidence": 0.9,
+  "regularization_c": 0.3,
+  "seed": 7
+}

@@ -30,7 +30,8 @@ Product versions (v1 launch, then v2 to v5), pricing and verticals: `docs/strate
 - Simulator tuned to published benchmarks (docs/12_benchmarks.md)
 - Lift by segment, likely ranges on recovered, a better-regularized missed-visit model
 - Churn model, lifetime value and value at risk per patient, the call list, a report section
-- Last updated with: item 3, churn and lifetime value
+- Uplift model with a gate: used only when it beats the usual order on patients it was not fit on
+- Last updated with: item 4, uplift model
 
 ## Next
 
@@ -38,7 +39,7 @@ Stage 1, before demo mode (product v1). Each item adds its own scorecard checks 
 1. Simulator tuned to published benchmarks: done
 2. Outreach lift by segment: done (docs/13_m10_segments.md), with honest ranges on recovered revenue
 3. Churn and lifetime value: done (docs/14_m11_churn.md), active patients likely to leave, ranked by value at risk
-4. Uplift model: contact the patients outreach actually moves, from the holdout data
+4. Uplift model: done (docs/15_m12_uplift.md), graded against the usual order; one office's month is not enough yet
 5. Market report: census moves and income, daytime workers, CDC dental visit rates, dental shortage areas, new
    housing, nearby dentists and new openings, transit, insurance mix; free public sources (paid ones are v4)
 6. Year-end insurance push (Oct to Dec): the covered checkup for patients with benefits left, a "benefits left"

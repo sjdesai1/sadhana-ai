@@ -268,6 +268,39 @@ CHURN_FEATURES = [
 ]  # fmt: skip
 
 
+def uplift_frame(data: dict[str, pd.DataFrame], events: pd.DataFrame) -> pd.DataFrame:
+    """Features for outreach targets: one row per event (patient_id, `at` = the day picked, segment), as known the
+    day before. The same history as the other models plus open and declined treatment and the segment."""
+    static = _patient_static(data["patients"])
+    rows = events.reset_index(drop=True).merge(static, on="patient_id", how="left")
+    rows["at"] = pd.to_datetime(rows["at"])
+    plan = data["plan"]
+    declined, open_ = np.zeros(len(rows)), np.zeros(len(rows))
+    for t, idx in rows.groupby("at").groups.items():
+        p = plan[plan["diagnosed_on"] < t]
+        d = p[p["status"].eq("declined") & (p["status_on"] < t)].groupby("patient_id").size()
+        o = p[~p["status"].isin(("completed", "declined", "referred")) | (p["status_on"] >= t)].groupby("patient_id")
+        pids = rows.loc[idx, "patient_id"]
+        declined[idx] = pids.map(d).fillna(0).to_numpy()
+        open_[idx] = pids.map(o.size()).fillna(0).to_numpy()
+    rows["declined_items"], rows["open_items"] = declined, open_
+    rows = pd.concat([rows, _history(data["appointments"], rows, "at"), _recent(data["appointments"], rows, "at")],
+                     axis=1)  # fmt: skip
+    rows["age"] = (rows["at"] - rows["birth_date"]).dt.days / 365.25
+    rows["days_since_last_visit"] = rows["days_since_last_visit"].fillna(3650).clip(upper=3650)
+    rows["tenure_days"] = rows["tenure_days"].fillna(0)
+    for seg in ("new", "lapsed"):
+        rows[f"segment_{seg}"] = rows["segment"].eq(seg).astype(int)
+    return with_payer_dummies(rows)
+
+
+UPLIFT_FEATURES = [
+    "age", "cell_phone", "email", "texts_ok", "is_child_record", "perio_maintenance", "has_secondary",
+    "prior_completed", "prior_miss_rate", "days_since_last_visit", "tenure_days", "misses_last3", "prior_cancels",
+    "declined_items", "open_items", "segment_new", "segment_lapsed", "payer_cash", "payer_medicaid",
+]  # fmt: skip
+
+
 def with_payer_dummies(rows: pd.DataFrame) -> pd.DataFrame:
     rows = rows.copy()
     rows["payer_cash"] = rows["payer_type"].eq("cash").astype(int)

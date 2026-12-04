@@ -28,9 +28,11 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from scipy.stats import spearmanr
 from sklearn.metrics import roc_auc_score
 from sqlalchemy import Engine, text
 
+from sadhana.agents import uplift
 from sadhana.agents.run import OUTREACH_TABLES, run_outreach
 from sadhana.config import settings
 from sadhana.data.db import office_session
@@ -152,7 +154,7 @@ def _model_metrics(engine: Engine, label: str, sim: Sim, m: Row) -> None:
         left = when <= snap + pd.Timedelta(days=365)  # gone within the year, or already gone and the office never heard
         if left.nunique() == 2:
             m["models.churn.truth_auc"] = roc_auc_score(left, ts["score"])
-    feats = F.MISSED_FEATURES + F.RECALL_FEATURES + F.TREATMENT_FEATURES + F.CHURN_FEATURES
+    feats = F.MISSED_FEATURES + F.RECALL_FEATURES + F.TREATMENT_FEATURES + F.CHURN_FEATURES + F.UPLIFT_FEATURES
     m["models.protected_inputs"] = sum(1 for f in feats if any(p in f for p in PROTECTED))
 
 
@@ -183,6 +185,7 @@ def _outreach_metrics(engine: Engine, label: str, sim_dir: Path, days: int, m: R
                 worst = max(worst, abs(e["lift"] - true) / se)
         info["segment_lifts"] = segs
         m["outreach.segment_lift_worst_error_in_se"] = worst if segs else None
+        _uplift_metrics(conn, r, truth, cfg, m, info)
         q = lambda sql: int(conn.execute(text(sql)).scalar() or 0)  # noqa: E731
         violations = {
             "after_stop": q(
@@ -217,6 +220,58 @@ def _outreach_metrics(engine: Engine, label: str, sim_dir: Path, days: int, m: R
     info["cancellations"] = r.replies.get("cancellations", 0)
     info["refilled"] = r.replies.get("refilled", 0)
     info["questions_to_desk"] = r.replies.get("question", 0)
+
+
+def _uplift_metrics(conn: Any, r: Any, truth: Row, cfg: Row, m: Row, info: Row) -> None:
+    """Each uplift model against the hidden truth: does its order match how much outreach really moves each
+    patient, and would contacting its top picks (as many as were contacted this month) have moved more people than
+    the usual order? A trusted model has to show both."""
+    cands = uplift.candidates(conn, r.days[-1])
+    recall_score = dict(
+        conn.execute(text("SELECT patient_id, score FROM scores WHERE model = 'recall_self_book'")).tuples().all()
+    )
+    nb = conn.execute(text("SELECT patient_id, value, expected_value FROM next_best")).tuples().all()
+    value = {p: float(v) for p, v, _ in nb}
+    expected = {p: float(e) for p, _, e in nb}
+    scored = pd.DataFrame(
+        conn.execute(text("SELECT patient_id, lift_group, uplift FROM uplift_scores")).all(),
+        columns=["patient_id", "lift_group", "uplift"],
+    )
+    spearman, gain = [], []
+    for g in r.uplift:
+        if g.model is None:
+            continue
+        c = cands[cands["lift_group"].eq(g.lift_group)].merge(scored, on=["patient_id", "lift_group"])
+        c = c[c["patient_id"].isin(truth)]
+        true = np.array(
+            [np.subtract(*responses.chances(truth[p], g.lift_group, g.lift_group, "sms", cfg, s)[::-1])
+             for p, s in zip(c["patient_id"], c["segment"], strict=True)]
+        )  # fmt: skip
+        u = c["uplift"].astype(float).to_numpy()
+        if g.lift_group == "recall":
+            worth = np.ones(len(c))
+            usual = -c["patient_id"].map(recall_score).astype(float).fillna(1).to_numpy()
+            model = u
+        else:
+            worth = c["patient_id"].map(value).astype(float).fillna(0).to_numpy()  # margin outreach would add
+            usual = c["patient_id"].map(expected).astype(float).fillna(0).to_numpy()
+            model = worth * np.clip(u, 0, None)
+        n = min(g.n_outreach, len(c))
+        gained = true * worth
+        top_model = float(gained[np.argsort(-model, kind="stable")[:n]].sum())
+        top_usual = float(gained[np.argsort(-usual, kind="stable")[:n]].sum())
+        rho = float(spearmanr(u, true)[0]) if len(np.unique(u)) > 2 else float("nan")  # flat = no spread to rank
+        ratio = top_model / top_usual if top_usual else float("nan")
+        clean = lambda v: None if v != v else round(float(v), 3)  # noqa: E731  (NaN is not valid JSON)
+        info[f"uplift_{g.lift_group}"] = {
+            "trusted": g.trusted, "reason": g.reason, "confidence": clean(g.confidence), "truth_spearman": clean(rho),
+            "usual_order_truth_spearman": clean(spearmanr(usual, true)[0]), "gain_vs_usual": clean(ratio),
+        }  # fmt: skip
+        if g.trusted:
+            spearman.append(rho)
+            gain.append(ratio)
+    m["uplift.trusted_truth_spearman_min"] = min(spearman) if spearman else None
+    m["uplift.trusted_gain_vs_usual_min"] = min(gain) if gain else None
 
 
 def _forecast_metrics(engine: Engine, label: str, as_of: date, m: Row) -> None:
