@@ -19,8 +19,10 @@
   },
   "approval_needed": {"cosmetic": "dentist"},
   "refill": {"offers_at_once": 3, "min_lead_days": 1},
+  "waitlist": {"offer_after_days": 14, "min_days_earlier": 2, "note": "Booking replies for visits more than two weeks out offer WAIT; a freed slot at least two days earlier goes to the waitlist first"},
   "booking_options": 2,
   "intents": {
+    "wait": ["WAIT", "EARLIER", "ESPERAR"],
     "confirm": ["C", "CONFIRM", "CONFIRMED", "CONFIRMAR"],
     "reschedule": ["R", "RESCHEDULE", "CAMBIAR"],
     "reschedule_phrases": ["reschedule", "another time", "different time", "instead", "can't make", "cant make", "change my"],

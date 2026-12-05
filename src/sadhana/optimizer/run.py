@@ -100,7 +100,7 @@ def gather(conn: Connection, today: date, end: date) -> dict[str, Any]:
     added = [
         {"appt_id": r.booking_id, "patient_id": r.patient_id, "provider_id": r.provider_id, "column": r.column,
          "date": r.date, "start": r[7], "end": r[8], "codes": r.code or "", "payer": None}
-        for r in pending if r.kind == "book" and r.date <= end
+        for r in pending if r.kind == "book" and r.date <= end and r.booking_id not in cancelled
     ]  # fmt: skip
     booked = booked[~booked["appt_id"].isin(cancelled)]
     if added:
@@ -111,7 +111,7 @@ def gather(conn: Connection, today: date, end: date) -> dict[str, Any]:
             text("SELECT DISTINCT patient_id FROM appointments WHERE status = 'scheduled' AND date > :t"),
             {"t": today},
         )
-    } | {r.patient_id for r in pending if r.kind == "book"}
+    } | {r.patient_id for r in pending if r.kind == "book" and r.booking_id not in cancelled}
     miss = {
         pid: (ns + lc) / (done + ns + lc + 2)
         for pid, done, ns, lc in conn.execute(
@@ -154,13 +154,15 @@ def plan_office(engine: Engine, office_id: str, today: date) -> PlanResult:
     cands = planner.candidates(g["patients"], g["recall"], g["plan"], g["accept"], g["miss"], g["future"])
     blocks = planner.blocks(booked)
     first_come = planner.first_come([dict(b) for b in blocks], cands)
-    fills = planner.assign(blocks, cands)
     fam = family.load_settings(settings.configs_dir)
-    if fam["enabled"]:  # household members due too: back-to-back with a booked cleaning
+    together: list = []
+    if fam["enabled"]:  # household members due too: back-to-back with a booked cleaning, placed first
         with office_session(engine, office_id) as conn:
             last = dict(conn.execute(text("SELECT patient_id, last_cleaning FROM patient_status")).tuples().all())
-        fills = fills + family.offers(planner, booked, blocks, fills, g["patients"], last, g["future"], g["miss"],
-                                      fam)  # fmt: skip
+        together = family.offers(planner, booked, blocks, [], g["patients"], last, g["future"], g["miss"], fam)
+    taken = {f.patient_id for f in together}
+    rest = family.carve(blocks, together, planner.cal.turnover) if together else blocks
+    fills = together + planner.assign(rest, [c for c in cands if c["patient_id"] not in taken])
     used = {f.patient_id for f in fills}
     risky = planner.at_risk(booked, missed, cands, used)
     extra = planner.overbook(booked, missed, cands, used | {a.backup_patient_id for a in risky})

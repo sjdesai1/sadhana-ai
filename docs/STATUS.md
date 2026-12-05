@@ -34,7 +34,8 @@ Product versions (v1 launch, then v2 to v5), pricing and verticals: `docs/strate
 - The office's market from seven free public sources (`make market`), a "Your market" report section
 - Year-end insurance push: covered cleanings first, benefits-left notes for the dentist, cosmetic for review
 - January restart list and outreach; back-to-back family cleaning offers in the slot plan
-- Last updated with: items 7 and 8, January restart and family scheduling
+- Earlier-time waitlist: WAIT replies, freed slots offered to the waitlist first, moves cascade
+- Last updated with: item 9, earlier-time waitlist
 
 ## Next
 
@@ -51,7 +52,7 @@ Stage 1, before demo mode (product v1). Each item adds its own scorecard checks 
 7. January restart: done (docs/18_m15_new_year_family.md), patients who maxed out or deferred work, when new
    benefits start
 8. Family scheduling: done (docs/18_m15_new_year_family.md), back-to-back times for the rest of the household
-9. Earlier-appointment waitlist: patients reply WAIT to hear about earlier openings; refill draws on it
+9. Earlier-appointment waitlist: done (docs/19_m16_waitlist.md), patients reply WAIT; freed slots go to them first
 10. Provider scorecards and the fee schedule check
 11. Daily huddle sheet and front desk alerts: at-risk visits, balances to collect at check-in, insurance to
     re-check, patients who left without their next visit booked

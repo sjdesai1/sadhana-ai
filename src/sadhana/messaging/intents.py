@@ -16,7 +16,7 @@ Row = dict[str, Any]
 
 
 def intent(body: str, settings: Row) -> str:
-    """opt_out, opt_in, help, choose, confirm, reschedule, decline, accept, question or other."""
+    """opt_out, opt_in, help, choose, wait, confirm, reschedule, decline, accept, question or other."""
     action = classify(body, settings)
     if action != "reply":
         return action
@@ -26,6 +26,8 @@ def intent(body: str, settings: Row) -> str:
     first = re.sub(r"[^\wÍí']", "", text.split()[0]).upper() if text else ""
     if re.fullmatch(r"[1-9]", text.strip(".!) ")):
         return "choose"
+    if first in k.get("wait", []):
+        return "wait"
     if first in k["confirm"]:
         return "confirm"
     if first in k["reschedule"] or any(p in low for p in k["reschedule_phrases"]):

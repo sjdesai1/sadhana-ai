@@ -36,7 +36,7 @@ class Scheduler:
         self.patients = self.g["patients"].set_index("patient_id")
         pending = conn.execute(
             text(
-                "SELECT kind, patient_id, appt_id, date, start, minutes, provider_id FROM pending_bookings "
+                "SELECT kind, booking_id, patient_id, appt_id, date, start, minutes, provider_id FROM pending_bookings "
                 "ORDER BY booking_id"
             )
         ).all()
@@ -48,7 +48,7 @@ class Scheduler:
                 self.cal.book(r["date"], r["provider_id"], to_min(r["start"]), to_min(r["end"]) - to_min(r["start"]))
         self.busy = set(self.g["future"])
         for r in pending:
-            if r.kind == "book" and r.date > today:
+            if r.kind == "book" and r.date > today and r.booking_id not in self.cancelled:
                 self.cal.book(r.date, r.provider_id, to_min(_hhmm(r.start)), r.minutes)
                 self.busy.add(r.patient_id)
         self._cands: list[Row] | None = None
@@ -113,6 +113,11 @@ class Scheduler:
         )  # fmt: skip
         self.cal.book(d, opt["provider_id"], to_min(_hhmm(opt["start"])), opt["minutes"])
         self.busy.add(patient_id)
+        start = to_min(_hhmm(opt["start"]))
+        self.appts[booking_id] = {"appt_id": booking_id, "patient_id": patient_id, "provider_id": opt["provider_id"],
+                                  "column": opt["column"], "date": d, "start": _hhmm(opt["start"]),
+                                  "end": f"{(start + opt['minutes']) // 60:02d}:{(start + opt['minutes']) % 60:02d}",
+                                  "codes": opt.get("code") or "", "payer": None}  # fmt: skip
         return booking_id
 
     def cancel(self, appt_id: str, day: date, source: str, status: str = "pending") -> Row | None:

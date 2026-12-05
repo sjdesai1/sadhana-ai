@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
+from typing import Any
 
 from sqlalchemy import Connection, Engine, MetaData, create_engine, text
 
@@ -89,6 +90,25 @@ def _add_missing_columns(conn: Connection, schema: str, md: MetaData) -> None:
             if col.name not in have:
                 kind = col.type.compile(dialect=conn.dialect)
                 conn.execute(text(f'ALTER TABLE {schema}.{table.name} ADD COLUMN IF NOT EXISTS "{col.name}" {kind}'))
+        _widen_text_columns(conn, schema, table)
+
+
+def _widen_text_columns(conn: Connection, schema: str, table: Any) -> None:
+    """Text columns the schema now allows to be longer (widening never loses data)."""
+    current = {
+        r[0]: r[1]
+        for r in conn.execute(
+            text(
+                "SELECT column_name, character_maximum_length FROM information_schema.columns "
+                "WHERE table_schema = :s AND table_name = :t AND character_maximum_length IS NOT NULL"
+            ),
+            {"s": schema, "t": table.name},
+        )
+    }
+    for col in table.columns:
+        want = getattr(col.type, "length", None)
+        if want and col.name in current and current[col.name] < want:
+            conn.execute(text(f'ALTER TABLE {schema}.{table.name} ALTER COLUMN "{col.name}" TYPE VARCHAR({want})'))
 
 
 @contextmanager

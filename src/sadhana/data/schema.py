@@ -385,6 +385,22 @@ new_year_restart = Table(  # Dec-Feb: maxed out or put off diagnosed work, for w
     Column("open_value", MONEY),
 )
 
+waitlist = Table(  # patients who replied WAIT: they want an earlier time than the visit they have
+    "waitlist",
+    metadata,
+    _office(),
+    Column("patient_id", String(16), primary_key=True),
+    Column("contact_id", String(16)),
+    Column("appt_id", String(32)),  # the visit they would move up (a PMS visit or one booked by text)
+    Column("appt_date", Date),
+    Column("provider_id", String(16)),
+    Column("column", String(16)),
+    Column("code", String(8)),
+    Column("minutes", Integer),
+    Column("joined_on", Date),
+    Column("status", String(16)),  # waiting, moved
+)
+
 slot_plan = Table(  # who to offer each open slot in the next two weeks, refreshed nightly
     "slot_plan",
     metadata,
@@ -593,7 +609,7 @@ pending_bookings = Table(  # bookings and cancellations the agents made, waiting
     Column("booking_id", String(48), primary_key=True),
     Column("kind", String(8)),  # book or cancel
     Column("patient_id", String(16), index=True),
-    Column("appt_id", String(16)),  # the visit cancelled, for a cancel
+    Column("appt_id", String(48)),  # the visit cancelled, for a cancel (a PMS visit or one booked by text)
     Column("date", Date, index=True),
     Column("start", Time),
     Column("minutes", Integer),
@@ -623,6 +639,7 @@ refill_offers = Table(  # a freed slot offered to the best backups at once; the 
     Column("plan_id", String(16)),
     Column("offered_on", Date),
     Column("status", String(16)),  # offered, won, taken (someone else got it)
+    Column("moves_appt", String(32)),  # for a waitlist offer: the later visit that moves up if they say yes
 )
 
 offices = Table(
