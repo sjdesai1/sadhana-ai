@@ -1,0 +1,108 @@
+"""Family scheduling: when one member of a household has a cleaning booked, offer the rest back-to-back times.
+
+Families come in together when they can: one trip, one morning off work or school. For each booked cleaning in
+the next two weeks, household members who are due for their own cleaning and have nothing booked are offered the
+open hygiene time right after (or right before) that visit, with the same hygienist. Offers join the slot plan, so
+booking, replies and the holdout measurement work exactly as for any other open slot.
+
+Privacy: the text mentions the family's visit only when it goes to the person who has that visit (a parent booking
+for a child they are guardian of). Another adult in the household gets a plain slot offer: one adult's appointment
+is never told to another.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+
+from sadhana.office_calendar import hhmm, to_min
+from sadhana.optimizer.plan import Fill, Planner
+
+Row = dict[str, Any]
+CLEANING_CODES = ("D1110", "D1120", "D4910")
+
+
+def load_settings(configs_dir: Path) -> Row:
+    return json.loads((configs_dir / "family.json").read_text())
+
+
+def _add_months(d: date, months: int) -> date:
+    y, m = divmod(d.month - 1 + months, 12)
+    return date(d.year + y, m + 1, min(d.day, 28))
+
+
+def offers(
+    planner: Planner, booked: pd.DataFrame, blocks: list[Row], fills: list[Fill], patients: pd.DataFrame,
+    last_cleaning: dict[str, date | None], future: set[str], miss: dict[str, float], cfg: Row,
+) -> list[Fill]:  # fmt: skip
+    """Back-to-back cleaning offers for household members, in open hygiene time the plan has not used."""
+    if booked.empty or patients.empty:
+        return []
+    turnover = planner.cal.turnover
+    occupied: dict[tuple[str, str], list[tuple[int, int]]] = {}
+    for f in fills:
+        s = to_min(f.start)
+        occupied.setdefault((f.date, f.provider_id), []).append((s, s + f.minutes + turnover))
+    open_: dict[tuple[str, str], list[tuple[int, int]]] = {}
+    for b in blocks:
+        if b["column"] == "hygiene":
+            key = (b["date"].isoformat(), b["provider_id"])
+            open_.setdefault(key, []).append((b["start"], b["start"] + b["minutes"]))
+
+    def free(key: tuple[str, str], s: int, e: int) -> bool:
+        inside = any(bs <= s and e <= be for bs, be in open_.get(key, []))
+        clash = any(s < oe and os < e for os, oe in occupied.get(key, []))
+        return inside and not clash
+
+    people = patients.set_index("patient_id")
+    households: dict[str, list[str]] = {}
+    for pid, hh in zip(patients["patient_id"], patients["household_id"], strict=True):
+        if isinstance(hh, str) and hh:
+            households.setdefault(hh, []).append(pid)
+    taken = {f.patient_id for f in fills} | set(future)
+    anchors = booked[booked["column"].eq("hygiene") & booked["patient_id"].isin(people.index)]
+    anchors = anchors.sort_values(["date", "start", "appt_id"])
+    out: list[Fill] = []
+    for a in anchors.itertuples():
+        hh = people.at[a.patient_id, "household_id"]
+        members = [m for m in sorted(households.get(hh, [])) if m != a.patient_id and m not in taken]
+        key = (a.date.isoformat(), a.provider_id)
+        after, before = to_min(a.end) + turnover, to_min(a.start)
+        placed = 0
+        for m in members:
+            if placed >= cfg["max_per_visit"]:
+                break
+            last = last_cleaning.get(m)
+            if last is not None and _add_months(last, cfg["months_between_cleanings"]) > a.date:
+                continue  # not due yet
+            p = people.loc[m]
+            age = (pd.Timestamp(a.date) - pd.Timestamp(p["birth_date"])).days / 365.25
+            code = "D4910" if p["perio_maintenance"] else ("D1120" if age < 14 else "D1110")
+            if a.provider_id not in planner.eligible.get(code, set()):
+                continue  # scope of practice: this hygienist cannot do this cleaning
+            margin = round(planner._margin(code, p["payer"], a.provider_id), 2)
+            if margin <= 0:
+                continue
+            need = planner.cal.duration(a.provider_id, planner._minutes(code))
+            spot = None
+            if free(key, after, after + need):
+                spot, after = after, after + need + turnover
+            elif free(key, before - turnover - need, before - turnover):
+                spot = before - turnover - need
+                before = spot
+            if spot is None:
+                continue
+            occupied.setdefault(key, []).append((spot, spot + need + turnover))
+            taken.add(m)
+            placed += 1
+            p_show = round(1 - miss.get(m, 0.1), 4)
+            out.append(
+                Fill(key[0], a.provider_id, "hygiene", hhmm(spot), need, m, "", code, cfg["p_book"], p_show, margin,
+                     round(cfg["p_book"] * p_show * margin, 2),
+                     f"family:{a.patient_id} back-to-back with a household member's visit")
+            )  # fmt: skip
+    return out

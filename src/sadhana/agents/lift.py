@@ -21,7 +21,11 @@ SEGMENTS = ("new", "established", "lapsed")
 
 
 def _estimate(n1: int, p1: float, n0: int, p0: float) -> Row:
-    se = math.sqrt(p1 * (1 - p1) / n1 + p0 * (1 - p0) / n0)
+    """Lift and its 95% interval. The interval uses the Agresti-Caffo adjustment (one success and one failure added
+    to each arm): with a small holdout and no successes in it, the plain formula claims no uncertainty about the
+    holdout rate and gives an interval far too narrow. The lift itself is the plain difference."""
+    a1, a0 = (p1 * n1 + 1) / (n1 + 2), (p0 * n0 + 1) / (n0 + 2)
+    se = math.sqrt(a1 * (1 - a1) / (n1 + 2) + a0 * (1 - a0) / (n0 + 2))
     scale = 1 - p0 if p0 < 1 else 1.0
     return {
         "n_outreach": n1,
@@ -29,8 +33,8 @@ def _estimate(n1: int, p1: float, n0: int, p0: float) -> Row:
         "rate_outreach": round(p1, 4),
         "rate_holdout": round(p0, 4),
         "lift": round((p1 - p0) / scale, 4),
-        "ci_low": round((p1 - p0 - 1.96 * se) / scale, 4),
-        "ci_high": round((p1 - p0 + 1.96 * se) / scale, 4),
+        "ci_low": round((a1 - a0 - 1.96 * se) / scale, 4),
+        "ci_high": round((a1 - a0 + 1.96 * se) / scale, 4),
     }
 
 

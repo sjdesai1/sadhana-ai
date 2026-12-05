@@ -33,7 +33,8 @@ Product versions (v1 launch, then v2 to v5), pricing and verticals: `docs/strate
 - Uplift model with a gate: used only when it beats the usual order on patients it was not fit on
 - The office's market from seven free public sources (`make market`), a "Your market" report section
 - Year-end insurance push: covered cleanings first, benefits-left notes for the dentist, cosmetic for review
-- Last updated with: item 6, year-end insurance push
+- January restart list and outreach; back-to-back family cleaning offers in the slot plan
+- Last updated with: items 7 and 8, January restart and family scheduling
 
 ## Next
 
@@ -47,8 +48,9 @@ Stage 1, before demo mode (product v1). Each item adds its own scorecard checks 
 6. Year-end insurance push: done (docs/17_m14_year_end.md). Oct to Dec: the covered checkup for patients with benefits left, a "benefits left"
    note to the dentist on the day's schedule, opt-in cosmetic only with marketing consent, paid out of pocket and
    approved by the dentist
-7. January restart: patients who maxed out or deferred work, when new benefits start
-8. Family scheduling: offer back-to-back times to the rest of the household
+7. January restart: done (docs/18_m15_new_year_family.md), patients who maxed out or deferred work, when new
+   benefits start
+8. Family scheduling: done (docs/18_m15_new_year_family.md), back-to-back times for the rest of the household
 9. Earlier-appointment waitlist: patients reply WAIT to hear about earlier openings; refill draws on it
 10. Provider scorecards and the fee schedule check
 11. Daily huddle sheet and front desk alerts: at-risk visits, balances to collect at check-in, insurance to

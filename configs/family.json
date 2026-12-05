@@ -1,0 +1,8 @@
+{
+  "note": "Family scheduling: back-to-back cleaning offers for household members due for their own, next to a booked cleaning with the same hygienist",
+  "enabled": true,
+  "max_per_visit": 2,
+  "months_between_cleanings": 6,
+  "p_book": 0.35,
+  "p_book_note": "Assumed chance a household member takes a back-to-back time when offered; replaced by the measured slot-offer results as they come in"
+}

@@ -36,6 +36,14 @@ TEMPLATES: dict[str, dict[str, str]] = {
         "en": " Your insurance benefits for this year reset Dec 31.",
         "es": " Sus beneficios de seguro de este año se reinician el 31 de diciembre.",
     },
+    "family_note": {
+        "en": " It's right next to the visit already booked that day, so you can come in together.",
+        "es": " Es justo antes o después de la cita que ya tienen ese día, para que vengan juntos.",
+    },
+    "new_benefits_note": {
+        "en": " Your insurance benefits for the new year have started.",
+        "es": " Sus beneficios de seguro del nuevo año ya comenzaron.",
+    },
     "refill": {
         "en": "Hi, this is {office}. An opening just came up on {day} at {time}. Reply YES to take it; the first "
         "reply gets it.",
@@ -107,6 +115,10 @@ def render(key: str, language: str | None, channel: str = "sms", **fields: Any) 
     body = TEMPLATES[key].get(code, TEMPLATES[key]["en"]).format(**fields)
     if fields.get("benefits_expiring") and key in ("treatment", "slot_offer", "recall"):
         body += TEMPLATES["benefits_note"][code]
+    if fields.get("family") and key == "slot_offer":
+        body += TEMPLATES["family_note"][code]
+    if fields.get("new_benefits") and key == "treatment":
+        body += TEMPLATES["new_benefits_note"][code]
     if key in REPLIES:
         return body
     if channel == "sms":

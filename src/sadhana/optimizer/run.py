@@ -16,7 +16,7 @@ from sadhana.data.schema import at_risk_visits, overbook_suggestions, slot_plan
 from sadhana.economics import observed
 from sadhana.economics.engine import inputs_for
 from sadhana.models import features
-from sadhana.optimizer import year_end
+from sadhana.optimizer import family, new_year, year_end
 from sadhana.optimizer.plan import AtRisk, Fill, Overbook, Planner, as_rows
 
 
@@ -34,6 +34,7 @@ class PlanResult:
     outreach_lift: dict[str, float] = field(default_factory=dict)
     lift_source: dict[str, str] = field(default_factory=dict)
     year_end: dict[str, Any] = field(default_factory=dict)  # Oct-Dec: covered checkups, dentist notes, cosmetic
+    new_year: dict[str, Any] = field(default_factory=dict)  # Dec-Feb: maxed out or put off, for new benefits
 
     @property
     def expected_value(self) -> float:
@@ -59,6 +60,8 @@ class PlanResult:
             "outreach_lift": self.outreach_lift,
             "lift_source": self.lift_source,
             "year_end": self.year_end,
+            "new_year": self.new_year,
+            "family_offers": sum(f.reason.startswith("family:") for f in self.fills),
         }
 
 
@@ -152,6 +155,12 @@ def plan_office(engine: Engine, office_id: str, today: date) -> PlanResult:
     blocks = planner.blocks(booked)
     first_come = planner.first_come([dict(b) for b in blocks], cands)
     fills = planner.assign(blocks, cands)
+    fam = family.load_settings(settings.configs_dir)
+    if fam["enabled"]:  # household members due too: back-to-back with a booked cleaning
+        with office_session(engine, office_id) as conn:
+            last = dict(conn.execute(text("SELECT patient_id, last_cleaning FROM patient_status")).tuples().all())
+        fills = fills + family.offers(planner, booked, blocks, fills, g["patients"], last, g["future"], g["miss"],
+                                      fam)  # fmt: skip
     used = {f.patient_id for f in fills}
     risky = planner.at_risk(booked, missed, cands, used)
     extra = planner.overbook(booked, missed, cands, used | {a.backup_patient_id for a in risky})
@@ -175,4 +184,7 @@ def plan_office(engine: Engine, office_id: str, today: date) -> PlanResult:
         ye = year_end.build(conn, office, today, settings.configs_dir)
         year_end.save(conn, office_id, ye)
         result.year_end = ye.summary()
+        ny = new_year.build(conn, office, today, settings.configs_dir)
+        new_year.save(conn, office_id, ny)
+        result.new_year = ny.summary()
     return result

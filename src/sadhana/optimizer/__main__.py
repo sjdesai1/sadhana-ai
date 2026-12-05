@@ -36,12 +36,20 @@ def main() -> None:
         print(
             f"\n{office_id} (as of {today})\n"
             f"  open: {s['open_blocks']} blocks, {s['open_hours']} chair hours in the next two weeks\n"
-            f"  plan: {s['filled_blocks']} offers ({cols}), expected ${s['expected_value']:,.0f}\n"
+            f"  plan: {s['filled_blocks']} offers ({cols}), expected ${s['expected_value']:,.0f}; "
+            f"{s['family_offers']} of them back-to-back with a household member's cleaning\n"
             f"  at risk: {s['at_risk_visits']} booked visits, ${s['value_at_risk']:,.0f} expected to be lost\n"
             f"  payers paying under their schedule: {', '.join(s['payers_flagged']) or 'none'}\n"
             f"  overbook: {s['overbook']} slots worth doubling up, expected net ${s['overbook_net']:,.0f}\n"
             f"  outreach lift used: {lifts}"
         )
+        ny = s["new_year"]
+        if ny.get("active"):
+            print(
+                f"  new year: {ny['maxed_out']:,} patients maxed out last year's insurance and {ny['put_off']:,} put "
+                f"off diagnosed work (${ny['open_value']:,.0f}); "
+                f"{'outreach follows up now' if ny['outreach'] else 'for the desk to pre-book January'}"
+            )
         ye = s["year_end"]
         if ye.get("active"):
             print(

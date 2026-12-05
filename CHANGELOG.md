@@ -5,7 +5,17 @@ each minor version is a finished milestone.
 
 ## [Unreleased]
 
+### Changed
+- Lift intervals use the Agresti-Caffo adjustment, so a small holdout with no successes no longer gives an
+  interval that is far too narrow; the lift itself is unchanged
+
 ### Added
+- January restart (Dec to Feb): patients who maxed out last year's insurance or put off diagnosed work; outreach
+  follows up first in January and February with a "new benefits have started" line (`configs/new_year.json`)
+- Family scheduling: back-to-back cleaning offers for household members next to a booked cleaning, in the slot
+  plan; the family line goes only to the visit's patient or guardian (`configs/family.json`)
+  (docs/18_m15_new_year_family.md)
+
 - Year-end insurance push (Oct to Dec): patients who can still use this year's covered cleaning go first in
   outreach with a "benefits reset Dec 31" line; benefits-left notes for the dentist on booked visits (diagnosed
   work only); cosmetic items for consenting patients listed for the dentist's review, out of pocket; no

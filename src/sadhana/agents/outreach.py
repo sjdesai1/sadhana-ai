@@ -114,7 +114,9 @@ class OutreachAgent:
                 text("SELECT patient_id, first_visit, last_visit, completed_visits FROM patient_status")
             ).mappings()
         }
-        self.slot_plan = q("SELECT id, date, start, patient_id, plan_id, code FROM slot_plan ORDER BY date, start, id")
+        self.slot_plan = q(
+            "SELECT id, date, start, patient_id, plan_id, code, reason FROM slot_plan ORDER BY date, start, id"
+        )
         self.at_risk = q(
             "SELECT appt_id, patient_id, date, start FROM at_risk_visits ORDER BY value_at_risk DESC, appt_id"
         )
@@ -125,6 +127,11 @@ class OutreachAgent:
         self.recall = q(
             "SELECT patient_id, score FROM scores WHERE model = 'recall_self_book' ORDER BY score, patient_id"
         )
+        self.new_year = q("SELECT patient_id, plan_id, code FROM new_year_restart ORDER BY open_value DESC, patient_id")
+        ny_cfg = settings.get("new_year_outreach_months", [1, 2])
+        if today.month not in ny_cfg:
+            self.new_year = self.new_year.iloc[0:0]  # the list is for the desk in December; texts start in January
+        self.new_year_ids = set(self.new_year["patient_id"]) if len(self.new_year) else set()
         self.year_end = q("SELECT patient_id, due_from FROM year_end_checkups ORDER BY remaining DESC, patient_id")
         self.year_end_ids = set(self.year_end["patient_id"]) if len(self.year_end) else set()
         self.first_day = None
@@ -192,6 +199,12 @@ class OutreachAgent:
                     add(r.patient_id, "slot_offer", "treatment" if r.plan_id else "recall", f"slot{r.id}", r.code)
         limit = self.s["daily_limit"]
         n = 0
+        for r in self.new_year.itertuples() if len(self.new_year) else []:  # Jan-Feb: new benefits have started
+            if n >= limit["treatment"]:
+                break
+            before = len(out)
+            add(r.patient_id, "treatment", "treatment", r.plan_id, r.code)
+            n += len(out) - before
         for r in self.next_best.itertuples() if len(self.next_best) else []:
             if n >= limit["treatment"]:
                 break
@@ -222,6 +235,12 @@ class OutreachAgent:
         if t.purpose == "slot_offer":
             r = self.slot_plan[self.slot_plan["id"].astype(str) == t.ref_id.removeprefix("slot")].iloc[0]
             fields["day"], fields["time"] = _friendly(r["date"], str(r["start"]), lang)
+            reason = str(r.get("reason") or "")
+            if reason.startswith("family:"):
+                # the family's visit is mentioned only to whoever has it or is its guardian, never to another adult
+                anchor = reason.split()[0].removeprefix("family:")
+                guardian = (self.patients.get(anchor) or {}).get("guardian_id")
+                fields["family"] = t.contact_id in {anchor, guardian}
         if t.purpose == "confirm":
             r = self.at_risk[self.at_risk["appt_id"] == t.ref_id].iloc[0]
             fields["day"], fields["time"] = _friendly(r["date"], str(r["start"]), lang)
@@ -233,6 +252,8 @@ class OutreachAgent:
             )
         if t.purpose == "recall":
             fields["benefits_expiring"] = t.ref_id.startswith("yearend-")
+        if t.purpose == "treatment" and t.patient_id in self.new_year_ids:
+            fields["new_benefits"] = True
         return render(t.purpose, lang, channel, **fields)
 
     def message_row(self, t: Target, channel: str, day: date) -> Row:
