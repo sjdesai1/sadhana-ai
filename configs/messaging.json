@@ -5,6 +5,7 @@
   "quiet_hours": {"start": "09:00", "end": "20:00"},
   "caps": {"per_day": 1, "per_week": 2, "retarget_after_days": 30},
   "daily_limit": {"treatment": 40, "recall": 60},
+  "new_year_outreach_months": [1, 2],
   "holdout_share": 0.2,
   "min_holdout_for_estimate": 100,
   "email_after_sms_stop": {"allowed": true, "purposes": ["confirm"], "note": "After STOP, email only for visit confirmations, never for outreach; review with counsel before launch"},

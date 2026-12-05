@@ -372,6 +372,19 @@ year_end_cosmetic = Table(  # cosmetic items for consenting patients, out of poc
     Column("note", Text),
 )
 
+new_year_restart = Table(  # Dec-Feb: maxed out or put off diagnosed work, for when new benefits start
+    "new_year_restart",
+    metadata,
+    _office(),
+    Column("patient_id", String(16), primary_key=True),
+    Column("reason", String(16)),  # maxed out or put off
+    Column("used_last_year", MONEY),
+    Column("plan_id", String(16)),  # the item to follow up on
+    Column("code", String(8)),
+    Column("open_items", Integer),
+    Column("open_value", MONEY),
+)
+
 slot_plan = Table(  # who to offer each open slot in the next two weeks, refreshed nightly
     "slot_plan",
     metadata,
