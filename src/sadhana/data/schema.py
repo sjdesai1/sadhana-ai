@@ -335,6 +335,43 @@ market_facts = Table(  # the office's market from public sources: describes the 
     Column("fetched_at", DateTime(timezone=True), server_default=func.now()),
 )
 
+year_end_checkups = Table(  # Oct-Dec: patients who can still use this year's covered cleaning before Dec 31
+    "year_end_checkups",
+    metadata,
+    _office(),
+    Column("patient_id", String(16), primary_key=True),
+    Column("remaining", MONEY),  # this year's benefits left (primary plan)
+    Column("cleanings_this_year", Integer),
+    Column("last_cleaning", Date),
+    Column("due_from", Date),  # earliest date the plan pays for the next one
+    Column("visit_value", MONEY),  # a cleaning and exam at the office's fees
+)
+
+year_end_notes = Table(  # for the dentist on the day's schedule: benefits left and diagnosed work not booked
+    "year_end_notes",
+    metadata,
+    _office(),
+    Column("appt_id", String(16), primary_key=True),
+    Column("date", Date),
+    Column("patient_id", String(16), index=True),
+    Column("remaining", MONEY),
+    Column("open_items", Integer),
+    Column("open_value", MONEY),
+    Column("codes", Text),
+    Column("note", Text),
+)
+
+year_end_cosmetic = Table(  # cosmetic items for consenting patients, out of pocket, waiting for the dentist
+    "year_end_cosmetic",
+    metadata,
+    _office(),
+    Column("plan_id", String(16), primary_key=True),
+    Column("patient_id", String(16), index=True),
+    Column("code", String(8)),
+    Column("fee", MONEY),
+    Column("note", Text),
+)
+
 slot_plan = Table(  # who to offer each open slot in the next two weeks, refreshed nightly
     "slot_plan",
     metadata,

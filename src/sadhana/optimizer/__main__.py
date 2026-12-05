@@ -42,6 +42,15 @@ def main() -> None:
             f"  overbook: {s['overbook']} slots worth doubling up, expected net ${s['overbook_net']:,.0f}\n"
             f"  outreach lift used: {lifts}"
         )
+        ye = s["year_end"]
+        if ye.get("active"):
+            print(
+                f"  year-end: {ye['covered_checkups']:,} patients can still use a covered cleaning and exam "
+                f"(about ${ye['checkup_visit_value']:,.0f} of visits; ${ye['checkup_benefits_left']:,.0f} unused on "
+                f"their plans in total); {ye['notes']} notes for the dentist on "
+                f"booked visits (${ye['notes_open_value']:,.0f} of diagnosed work not booked); "
+                f"{ye['cosmetic_for_review']} cosmetic items for the dentist to review"
+            )
         q = forecast_office(engine, office_id, today).summary()
         empty = ", ".join(f"{w['week']} ({w['unfilled_hours']:.0f}h)" for w in q["emptiest_weeks"])
         print(

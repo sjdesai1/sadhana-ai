@@ -1,8 +1,9 @@
 """The outreach agent: each send day, decide who hears from the office, about what, and on which channel.
 
 Order of work: confirmations for booked visits at risk of being missed, then the slot plan's offers (first day
-only, while the slots are open), then treatment follow-up by expected value, then overdue cleanings, least likely
-to come back on their own first. Daily limits keep the front desk from being flooded with replies.
+only, while the slots are open), then treatment follow-up by expected value, then (October to December) patients
+who can still use this year's covered cleaning, then overdue cleanings, least likely to come back on their own
+first. Daily limits keep the front desk from being flooded with replies.
 
 A random holdout group (fixed per patient) gets nothing, so the effect of outreach is measured, not assumed.
 Arms are assigned before consent and caps are checked, and results are compared by arm (intention to treat),
@@ -124,6 +125,8 @@ class OutreachAgent:
         self.recall = q(
             "SELECT patient_id, score FROM scores WHERE model = 'recall_self_book' ORDER BY score, patient_id"
         )
+        self.year_end = q("SELECT patient_id, due_from FROM year_end_checkups ORDER BY remaining DESC, patient_id")
+        self.year_end_ids = set(self.year_end["patient_id"]) if len(self.year_end) else set()
         self.first_day = None
         self.uplift = uplift.trusted_scores(conn)
         if "recall" in self.uplift and len(self.recall):  # contact first the patients outreach moves most
@@ -196,6 +199,14 @@ class OutreachAgent:
             add(r.patient_id, "treatment", "treatment", r.plan_id, r.code)
             n += len(out) - before
         n = 0
+        for r in self.year_end.itertuples() if len(self.year_end) else []:  # Oct-Dec: benefits reset Dec 31
+            if n >= limit["recall"]:
+                break
+            if r.due_from is not None and r.due_from > day + timedelta(days=30):
+                continue  # the plan would not pay for it yet
+            before = len(out)
+            add(r.patient_id, "recall", "recall", f"yearend-{r.patient_id}")
+            n += len(out) - before
         for r in self.recall.itertuples() if len(self.recall) else []:
             if n >= limit["recall"]:
                 break
@@ -216,7 +227,12 @@ class OutreachAgent:
             fields["day"], fields["time"] = _friendly(r["date"], str(r["start"]), lang)
         if t.purpose == "treatment":
             nb = self.next_best[self.next_best["patient_id"] == t.patient_id]
-            fields["benefits_expiring"] = bool(len(nb) and float(nb.iloc[0]["benefits_this_year"] or 0) > 0)
+            insured_care = t.code not in self.s["cosmetic_codes"]  # cosmetic is out of pocket: no insurance line
+            fields["benefits_expiring"] = insured_care and bool(
+                len(nb) and float(nb.iloc[0]["benefits_this_year"] or 0) > 0
+            )
+        if t.purpose == "recall":
+            fields["benefits_expiring"] = t.ref_id.startswith("yearend-")
         return render(t.purpose, lang, channel, **fields)
 
     def message_row(self, t: Target, channel: str, day: date) -> Row:

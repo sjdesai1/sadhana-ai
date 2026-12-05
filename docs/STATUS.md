@@ -32,7 +32,8 @@ Product versions (v1 launch, then v2 to v5), pricing and verticals: `docs/strate
 - Churn model, lifetime value and value at risk per patient, the call list, a report section
 - Uplift model with a gate: used only when it beats the usual order on patients it was not fit on
 - The office's market from seven free public sources (`make market`), a "Your market" report section
-- Last updated with: item 5, market report
+- Year-end insurance push: covered cleanings first, benefits-left notes for the dentist, cosmetic for review
+- Last updated with: item 6, year-end insurance push
 
 ## Next
 
@@ -43,7 +44,7 @@ Stage 1, before demo mode (product v1). Each item adds its own scorecard checks 
 4. Uplift model: done (docs/15_m12_uplift.md), graded against the usual order; one office's month is not enough yet
 5. Market report: done (docs/16_m13_market.md), census moves and income, daytime workers, CDC dental visit rates,
    dental shortage areas, new buildings, nearby dentists and new practices, transit, insurance mix
-6. Year-end insurance push (Oct to Dec): the covered checkup for patients with benefits left, a "benefits left"
+6. Year-end insurance push: done (docs/17_m14_year_end.md). Oct to Dec: the covered checkup for patients with benefits left, a "benefits left"
    note to the dentist on the day's schedule, opt-in cosmetic only with marketing consent, paid out of pocket and
    approved by the dentist
 7. January restart: patients who maxed out or deferred work, when new benefits start

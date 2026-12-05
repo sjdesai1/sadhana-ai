@@ -48,6 +48,12 @@ def main() -> None:
                     f"  who outreach moves, {u['lift_group']}: top half {u['top_half_lift']:+.1%}, rest "
                     f"{u['bottom_half_lift']:+.1%}; {'used' if u['trusted'] else 'not used yet'}"
                 )
+        if report.year_end:
+            ye = report.year_end
+            print(
+                f"  year-end: {ye['contacted']:,} reached for a covered cleaning, {ye['booked']:,} booked; "
+                f"{ye['notes']} notes for the dentist"
+            )
         for line in report.market_insights[:2]:
             print(f"  market: {line}")
         if report.retention:

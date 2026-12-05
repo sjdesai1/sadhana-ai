@@ -6,6 +6,11 @@ each minor version is a finished milestone.
 ## [Unreleased]
 
 ### Added
+- Year-end insurance push (Oct to Dec): patients who can still use this year's covered cleaning go first in
+  outreach with a "benefits reset Dec 31" line; benefits-left notes for the dentist on booked visits (diagnosed
+  work only); cosmetic items for consenting patients listed for the dentist's review, out of pocket; no
+  insurance line on cosmetic texts; `configs/year_end.json`, three tables, a report section (docs/17_m14_year_end.md)
+
 - The office's market (`make market`): Census ACS and LEHD, CDC PLACES, HRSA shortage areas, the NPI registry,
   NYC building permits and MTA stations for the office's ZIP code and county; `location` in office configs,
   `market_facts`, "Your market" in the monthly report; sample-answer tests, no internet in tests
