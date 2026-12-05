@@ -26,6 +26,7 @@
   "question_share": 0.25,
   "reschedule_share": 0.35,
   "pick_option": 0.85,
+  "waitlist": {"join": 0.25, "accept": 0.6, "note": "Hidden: share of patients booked more than two weeks out who reply WAIT when offered, and share of them who take an earlier time when it comes (before text responsiveness)"},
   "advance_cancel_per_day": 0.006,
   "desk": {"resolve_per_day": 0.7, "approve": 0.8}
 }

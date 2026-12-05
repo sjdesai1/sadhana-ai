@@ -132,10 +132,11 @@ def test_replies_book_without_double_booking_and_refills_have_one_winner(engine,
         overlaps = conn.execute(
             text(
                 "WITH x AS (SELECT provider_id, date, start, start + make_interval(mins => minutes) e FROM "
-                "pending_bookings WHERE kind = 'book' UNION ALL SELECT provider_id, date, start, \"end\" FROM "
-                "appointments WHERE status = 'scheduled' AND appt_id NOT IN (SELECT appt_id FROM pending_bookings "
-                "WHERE kind = 'cancel')) SELECT count(*) FROM x a JOIN x b ON a.provider_id = b.provider_id "
-                "AND a.date = b.date AND a.start < b.start AND a.e > b.start"
+                "pending_bookings WHERE kind = 'book' AND booking_id NOT IN (SELECT appt_id FROM pending_bookings "
+                "WHERE kind = 'cancel' AND appt_id IS NOT NULL) UNION ALL SELECT provider_id, date, start, "
+                "\"end\" FROM appointments WHERE status = 'scheduled' AND appt_id NOT IN (SELECT appt_id FROM "
+                "pending_bookings WHERE kind = 'cancel')) SELECT count(*) FROM x a JOIN x b "
+                "ON a.provider_id = b.provider_id AND a.date = b.date AND a.start < b.start AND a.e > b.start"
             )
         ).scalar()
         winners = conn.execute(
@@ -144,8 +145,9 @@ def test_replies_book_without_double_booking_and_refills_have_one_winner(engine,
             )
         ).scalar()
         twice = conn.execute(
-            text("SELECT count(*) FROM (SELECT patient_id FROM pending_bookings WHERE kind = 'book' GROUP BY 1 "
-                 "HAVING count(*) > 1) x")
+            text("SELECT count(*) FROM (SELECT patient_id FROM pending_bookings WHERE kind = 'book' AND booking_id "
+                 "NOT IN (SELECT appt_id FROM pending_bookings WHERE kind = 'cancel' AND appt_id IS NOT NULL) "
+                 "GROUP BY 1 HAVING count(*) > 1) x")  # a booking later moved up does not count
         ).scalar()  # fmt: skip
         replies_after_stop = conn.execute(
             text(

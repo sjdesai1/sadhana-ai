@@ -98,7 +98,8 @@ def _no_overlaps(conn) -> None:
     n = conn.execute(
         text(
             "WITH x AS (SELECT provider_id, date, start, start + make_interval(mins => minutes) e FROM "
-            "pending_bookings WHERE kind = 'book' UNION ALL SELECT provider_id, date, start, \"end\" FROM "
+            "pending_bookings WHERE kind = 'book' AND booking_id NOT IN (SELECT appt_id FROM pending_bookings "
+            "WHERE kind = 'cancel' AND appt_id IS NOT NULL) UNION ALL SELECT provider_id, date, start, \"end\" FROM "
             "appointments WHERE status = 'scheduled' AND appt_id NOT IN (SELECT appt_id FROM pending_bookings "
             "WHERE kind = 'cancel')) SELECT count(*) FROM x a JOIN x b ON a.provider_id = b.provider_id "
             "AND a.date = b.date AND a.start < b.start AND a.e > b.start"
@@ -214,3 +215,67 @@ def test_desk_and_cancellation_endpoints(engine, office) -> None:
     task = next(t for t in client.get(f"/offices/{OFFICE}/desk").json()["needs_action"] if t["kind"] == "needs_reply")
     assert client.post(f"/offices/{OFFICE}/desk/{task['task_id']}/resolve").json()["status"] == "done"
     assert client.post(f"/offices/{OFFICE}/desk/{task['task_id']}/resolve").status_code == 404
+
+
+def test_wait_joins_the_list_and_an_earlier_opening_moves_the_visit_up(conn, office) -> None:
+    assert intent("WAIT", S) == "wait" and intent("esperar", S) == "wait"
+    w = conn.execute(
+        text(
+            'SELECT a.patient_id, a.appt_id, a.date, a.provider_id, a."column", '
+            '(extract(epoch FROM (a."end" - a.start)) / 60)::int FROM appointments a JOIN patients p USING '
+            "(patient_id) WHERE p.sms_consent AND p.phone_type = 'cell' AND p.guardian_id IS NULL AND "
+            "p.language = 'English' AND p.birth_date < '2000-01-01' AND a.status = 'scheduled' "
+            "AND a.\"column\" = 'hygiene' AND a.date > :lo AND a.date < :hi AND NOT EXISTS (SELECT 1 FROM "
+            "appointments b WHERE b.patient_id = a.patient_id AND b.status = 'scheduled' AND b.date > :d "
+            "AND b.date < a.date) AND EXISTS (SELECT 1 FROM appointments c WHERE c.status = 'scheduled' "
+            "AND c.provider_id = a.provider_id AND c.patient_id <> a.patient_id AND c.date > :early "
+            'AND c.date < a.date - 2 AND (extract(epoch FROM (c."end" - c.start)) / 60) >= '
+            '(extract(epoch FROM (a."end" - a.start)) / 60)) ORDER BY a.patient_id LIMIT 1'
+        ),
+        {"lo": DAY + timedelta(days=20), "hi": DAY + timedelta(days=60), "d": DAY, "early": DAY + timedelta(days=3)},
+    ).one()
+    pid, appt, appt_date, provider, column, minutes = w
+    _sent(conn, pid, "recall", f"recall-{pid}")
+    agent = ReplyDesk(conn, office, S, DAY)
+    r = agent.receive(pid, "sms", "WAIT")
+    assert r["intent"] == "wait" and r["auto_reply"].startswith("You're on the list")
+    row = conn.execute(text("SELECT appt_id, status FROM waitlist WHERE patient_id = :p"), {"p": pid}).one()
+    assert row.appt_id == appt and row.status == "waiting"
+
+    earlier = conn.execute(
+        text(
+            "SELECT appt_id FROM appointments WHERE status = 'scheduled' AND provider_id = :pr AND patient_id <> :p "
+            "AND date > :early AND date < :late AND (extract(epoch FROM (\"end\" - start)) / 60) >= :m "
+            "ORDER BY date, start LIMIT 1"
+        ),
+        {"pr": provider, "p": pid, "early": DAY + timedelta(days=3), "late": appt_date - timedelta(days=2),
+         "m": minutes},
+    ).scalar()  # fmt: skip
+    agent.new_day(DAY + timedelta(days=1))
+    agent.cancellation(earlier)
+    offer = conn.execute(
+        text("SELECT offer_id, moves_appt FROM refill_offers WHERE patient_id = :p"), {"p": pid}
+    ).one()  # the waitlist hears first
+    assert offer.moves_appt == appt
+    # someone else answered first: the waitlist patient keeps their visit and stays on the list
+    conn.execute(text("UPDATE refill_offers SET status = 'taken' WHERE offer_id = :i"), {"i": offer.offer_id})
+    late = agent.receive(pid, "sms", "Yes")
+    assert late["auto_reply"].startswith("Sorry, that time was just taken. You keep your current visit")
+    assert conn.execute(text("SELECT count(*) FROM pending_bookings WHERE patient_id = :p"), {"p": pid}).scalar() == 0
+    assert conn.execute(text("SELECT status FROM waitlist WHERE patient_id = :p"), {"p": pid}).scalar() == "waiting"
+    conn.execute(text("UPDATE refill_offers SET status = 'offered' WHERE offer_id = :i"), {"i": offer.offer_id})
+    moved = agent.receive(pid, "sms", "Yes")
+    assert moved["auto_reply"].startswith("Done! Your visit moved up")
+    assert conn.execute(text("SELECT count(*) FROM pending_bookings WHERE kind = 'cancel' AND appt_id = :a"),
+                        {"a": appt}).scalar() == 1  # the later visit is freed  # fmt: skip
+    assert conn.execute(text("SELECT status FROM waitlist WHERE patient_id = :p"), {"p": pid}).scalar() == "moved"
+    _no_overlaps(conn)
+
+
+def test_far_out_bookings_offer_wait_and_near_ones_do_not() -> None:
+    from sadhana.messaging.templates import render
+
+    far = render("booked", "English", "sms", office="Demo", day="Monday Dec 14", time="9:00 AM", wait=True)
+    near = render("booked", "English", "sms", office="Demo", day="Monday Nov 9", time="9:00 AM", wait=False)
+    assert "Reply WAIT" in far and "Reply WAIT" not in near
+    assert "ESPERAR" in render("booked", "Spanish", "sms", office="Demo", day="lunes 14 dic", time="9:00", wait=True)

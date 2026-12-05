@@ -1,6 +1,10 @@
 """Real-time refill: when a visit is cancelled, offer the slot right away to the best few backups at once; the
 first yes gets it, everyone after hears it was taken and gets other times.
 
+Patients on the waitlist (they replied WAIT for an earlier time) hear first: if the freed slot is earlier than
+their visit, fits it and the provider can do it, they are offered to move up. A yes moves them and frees their later
+time, which is offered in turn.
+
 Backups are the planner's candidates (overdue cleanings, open diagnosed treatment), valued for this exact slot the
 same way the slot plan values them: chance they book x chance they show x margin with this provider.
 """
@@ -10,7 +14,7 @@ from __future__ import annotations
 from datetime import date, time, timedelta
 from typing import Any
 
-from sqlalchemy import Connection, insert
+from sqlalchemy import Connection, insert, text
 
 from sadhana.agents.outreach import friendly
 from sadhana.agents.scheduling import Scheduler, _hhmm
@@ -43,10 +47,53 @@ def offer(
     )
     key = f"{slot['provider_id']}-{slot_date}-{_hhmm(slot['start'])}"
     offered: list[str] = []
+    # anyone already offered this slot (it can open again after a move-up or a second cancellation) is not asked twice
+    asked = {r[0] for r in conn.execute(text("SELECT patient_id FROM refill_offers WHERE slot_key = :k"), {"k": key})}
+    name = office.get("name", "your dental office")
+    wait = settings.get("waitlist", {})
+    waiting = conn.execute(
+        text(
+            "SELECT patient_id, contact_id, appt_id, code, minutes FROM waitlist WHERE status = 'waiting' "
+            'AND "column" = :col AND appt_date >= :d ORDER BY joined_on, patient_id'
+        ),
+        {"col": slot["column"], "d": slot_date + timedelta(days=wait.get("min_days_earlier", 2))},
+    ).all()
+    for pid, _, appt_id, code, minutes in waiting:
+        if len(offered) >= cfg["offers_at_once"]:
+            break
+        if pid == slot.get("patient_id") or pid in asked or (minutes or 0) > slot["minutes"]:
+            continue
+        if code and slot["provider_id"] not in sched.planner.eligible.get(code, {slot["provider_id"]}):
+            continue  # scope of practice
+        contact, d = policy.decide(pid, "slot_offer", day, code or "")
+        if d.status != "messaged":
+            continue
+        policy.remember(contact, day)
+        offer_id = f"o-{key}-{pid}"
+        conn.execute(
+            insert(refill_offers).values(
+                office_id=office["office_id"], offer_id=offer_id, slot_key=key, patient_id=pid, contact_id=contact,
+                date=slot_date, start=time.fromisoformat(_hhmm(slot["start"])), minutes=minutes or slot["minutes"],
+                provider_id=slot["provider_id"], column=slot["column"], code=code, plan_id=None, offered_on=day,
+                status="offered", moves_appt=appt_id,
+            )
+        )  # fmt: skip
+        lang = patients[contact].get("language")
+        day_s, time_s = friendly(slot_date, _hhmm(slot["start"]), lang)
+        conn.execute(
+            insert(messages).values(
+                office_id=office["office_id"], message_id=f"m-{offer_id}", kind="refill", ref_id=offer_id,
+                patient_id=pid, contact_id=contact, channel=d.channel, language=lang,
+                body=render("refill_earlier", lang, d.channel, office=name, day=day_s, time=time_s,
+                            unsubscribe=f"https://example.invalid/u/{contact}"),
+                sent_on=day, sent_at=time.fromisoformat(settings["send_at"]), status="sent",
+            )
+        )  # fmt: skip
+        offered.append(pid)
     for value, c in ranked:
         if value <= 0 or len(offered) >= cfg["offers_at_once"]:
             break
-        if c["patient_id"] in offered:
+        if c["patient_id"] in offered or c["patient_id"] in asked:
             continue
         contact, d = policy.decide(c["patient_id"], "slot_offer", day, c["code"])
         if d.status != "messaged" or c["code"] in settings["cosmetic_codes"]:

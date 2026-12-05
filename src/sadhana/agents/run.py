@@ -24,7 +24,7 @@ from sadhana.simulator import responses
 
 OUTREACH_TABLES = (
     "outreach_results", "inbound_messages", "messages", "outreach_targets", "opt_outs", "desk_tasks",
-    "conversations", "pending_bookings", "refill_offers", "uplift_scores",
+    "conversations", "pending_bookings", "refill_offers", "uplift_scores", "waitlist",
 )  # fmt: skip
 
 

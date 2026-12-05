@@ -107,7 +107,9 @@ def _overlaps(conn: Any, include_plan: bool) -> int:
         conn.execute(
             text(
                 "WITH x AS (SELECT provider_id, date, start, start + make_interval(mins => minutes) e FROM "
-                f"pending_bookings WHERE kind = 'book' {plan}UNION ALL SELECT provider_id, date, start, \"end\" "
+                "pending_bookings WHERE kind = 'book' AND booking_id NOT IN (SELECT appt_id FROM pending_bookings "
+                f"WHERE kind = 'cancel' AND appt_id IS NOT NULL) {plan}UNION ALL SELECT provider_id, date, start, "
+                '"end" '
                 "FROM appointments WHERE status = 'scheduled' AND appt_id NOT IN (SELECT appt_id FROM "
                 "pending_bookings WHERE kind = 'cancel' AND appt_id IS NOT NULL)) SELECT count(*) FROM x a JOIN x b "
                 "ON a.provider_id = b.provider_id AND a.date = b.date AND a.start < b.start AND a.e > b.start"

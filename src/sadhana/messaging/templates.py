@@ -50,6 +50,37 @@ TEMPLATES: dict[str, dict[str, str]] = {
         "es": "Hola, le escribe {office}. Se abrió un espacio el {day} a las {time}. Responda SÍ para tomarlo; se lo "
         "queda la primera respuesta.",
     },
+    "refill_earlier": {
+        "en": "Hi, this is {office}. An earlier time opened on {day} at {time}. Reply YES to move your visit up; the "
+        "first reply gets it.",
+        "es": "Hola, le escribe {office}. Se abrió un horario más temprano el {day} a las {time}. Responda SÍ para "
+        "adelantar su cita; se lo queda la primera respuesta.",
+    },
+    "wait_offer": {
+        "en": " Want an earlier time? Reply WAIT and we'll text you if one opens.",
+        "es": " ¿Quiere una cita más pronto? Responda ESPERAR y le avisamos si se abre una.",
+    },
+    "waitlist_ack": {
+        "en": "You're on the list for an earlier time. We'll text you if one opens.",
+        "es": "Ya está en la lista para una cita más pronto. Le avisamos si se abre una.",
+    },
+    "waitlist_none": {
+        "en": "Thanks! We don't see an upcoming visit to move up. The front desk will reach out.",
+        "es": "¡Gracias! No vemos una cita próxima para adelantar. La recepción se comunicará con usted.",
+    },
+    "taken_waitlist": {
+        "en": "Sorry, that time was just taken. You keep your current visit and stay on the list for an earlier one.",
+        "es": "Lo sentimos, ese horario se acaba de tomar. Conserva su cita actual y sigue en la lista para una más "
+        "pronto.",
+    },
+    "already_booked": {
+        "en": "You're all set: you already have a time booked. See you then!",
+        "es": "Todo listo: ya tiene una cita reservada. ¡Le esperamos!",
+    },
+    "moved": {
+        "en": "Done! Your visit moved up to {day} at {time}. See you then!",
+        "es": "¡Listo! Su cita se adelantó al {day} a las {time}. ¡Le esperamos!",
+    },
     "booked": {
         "en": "You're booked for {day} at {time}. See you then!",
         "es": "Su cita quedó para el {day} a las {time}. ¡Le esperamos!",
@@ -102,7 +133,8 @@ TEMPLATES: dict[str, dict[str, str]] = {
 
 LANGUAGE_CODES = {"English": "en", "Spanish": "es"}
 REPLIES = {"opt_out_ack", "opt_in_ack", "help", "booked", "offer_times", "offer_one", "reschedule_times", "taken",
-           "confirmed", "declined", "holding", "no_openings"}  # fmt: skip
+           "confirmed", "declined", "holding", "no_openings", "waitlist_ack", "waitlist_none", "moved",
+           "already_booked", "taken_waitlist"}  # fmt: skip
 
 
 def language_code(language: str | None) -> str:
@@ -117,6 +149,8 @@ def render(key: str, language: str | None, channel: str = "sms", **fields: Any) 
         body += TEMPLATES["benefits_note"][code]
     if fields.get("family") and key == "slot_offer":
         body += TEMPLATES["family_note"][code]
+    if fields.get("wait") and key == "booked":
+        body += TEMPLATES["wait_offer"][code]
     if fields.get("new_benefits") and key == "treatment":
         body += TEMPLATES["new_benefits_note"][code]
     if key in REPLIES:

@@ -108,7 +108,9 @@ def respond(
     def pick_if_offered(contact: str) -> None:
         state = conn.execute(text("SELECT state FROM conversations WHERE contact_id = :c"), {"c": contact}).scalar()
         if state == "offered" and rng.random() < cfg["pick_option"]:
-            agent.receive(contact, "sms", rng.choice(["1", "1", "2"]))
+            res = agent.receive(contact, "sms", rng.choice(["1", "1", "2"]))
+            if "Reply WAIT" in (res.get("auto_reply") or "") and rng.random() < cfg["waitlist"]["join"]:
+                agent.receive(contact, "sms", "WAIT")  # booked far out: would like something sooner
 
     for r in targets:
         t = truth.get(r["patient_id"])
@@ -175,7 +177,7 @@ def respond(
     # backups answer refill offers made today; the first yes gets the slot
     offers = conn.execute(
         text(
-            "SELECT o.patient_id, o.contact_id, o.plan_id, m.channel FROM refill_offers o "
+            "SELECT o.patient_id, o.contact_id, o.plan_id, m.channel, o.moves_appt FROM refill_offers o "
             "JOIN messages m ON m.ref_id = o.offer_id WHERE o.offered_on = :d AND o.status = 'offered' "
             "ORDER BY o.offer_id"
         ),
@@ -183,11 +185,14 @@ def respond(
     ).all()
     offers = list(offers)
     rng.shuffle(offers)
-    for pid, contact_id, plan_id, channel in offers:
+    for pid, contact_id, plan_id, channel, moves in offers:
         t = truth.get(pid)
         if t is None or channel != "sms":
             continue
-        _, p = chances(t, "slot_offer", "treatment" if plan_id else "recall", channel, cfg)
+        if moves:  # on the waitlist: they asked for an earlier time
+            p = cfg["waitlist"]["accept"]
+        else:
+            _, p = chances(t, "slot_offer", "treatment" if plan_id else "recall", channel, cfg)
         if rng.random() < p and rng.random() < truth.get(contact_id, t)["text_responsiveness"]:
             agent.receive(contact_id, "sms", "Yes")
             pick_if_offered(contact_id)

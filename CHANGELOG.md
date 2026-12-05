@@ -6,10 +6,17 @@ each minor version is a finished milestone.
 ## [Unreleased]
 
 ### Changed
+- Syncing a simulated office clears the previous simulated pilot's text bookings, offers and conversations, so
+  a new run plans from a clean schedule
 - Lift intervals use the Agresti-Caffo adjustment, so a small holdout with no successes no longer gives an
   interval that is far too narrow; the lift itself is unchanged
 
 ### Added
+- Earlier-time waitlist: bookings more than two weeks out offer "Reply WAIT"; freed slots go to the waitlist
+  first, and a yes moves the visit up and offers the later time in turn (`waitlist`, `refill_offers.moves_appt`)
+  (docs/19_m16_waitlist.md)
+- Family back-to-back offers are placed before the rest of the plan
+
 - January restart (Dec to Feb): patients who maxed out last year's insurance or put off diagnosed work; outreach
   follows up first in January and February with a "new benefits have started" line (`configs/new_year.json`)
 - Family scheduling: back-to-back cleaning offers for household members next to a booked cleaning, in the slot

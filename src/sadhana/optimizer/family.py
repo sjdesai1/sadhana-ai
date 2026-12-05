@@ -2,8 +2,9 @@
 
 Families come in together when they can: one trip, one morning off work or school. For each booked cleaning in
 the next two weeks, household members who are due for their own cleaning and have nothing booked are offered the
-open hygiene time right after (or right before) that visit, with the same hygienist. Offers join the slot plan, so
-booking, replies and the holdout measurement work exactly as for any other open slot.
+open hygiene time right after (or right before) that visit, with the same hygienist. Family offers are placed
+first, before the rest of the plan fills open time: one trip for the family is worth more than the same slot to a
+stranger. Offers join the slot plan, so booking, replies and the holdout measurement work as for any other slot.
 
 Privacy: the text mentions the family's visit only when it goes to the person who has that visit (a parent booking
 for a child they are guardian of). Another adult in the household gets a plain slot offer: one adult's appointment
@@ -105,4 +106,28 @@ def offers(
                      round(cfg["p_book"] * p_show * margin, 2),
                      f"family:{a.patient_id} back-to-back with a household member's visit")
             )  # fmt: skip
+    return out
+
+
+def carve(blocks: list[Row], placed: list[Fill], turnover: int) -> list[Row]:
+    """Open stretches with the family offers' time (and turnover) taken out, for the rest of the plan."""
+    taken: dict[tuple[str, str], list[tuple[int, int]]] = {}
+    for f in placed:
+        s = to_min(f.start)
+        taken.setdefault((f.date, f.provider_id), []).append((s, s + f.minutes + turnover))
+    out: list[Row] = []
+    for b in blocks:
+        pieces = [(b["start"], b["start"] + b["minutes"])]
+        for ts, te in sorted(taken.get((b["date"].isoformat(), b["provider_id"]), [])):
+            nxt = []
+            for ps, pe in pieces:
+                if te <= ps or ts >= pe:
+                    nxt.append((ps, pe))
+                    continue
+                if ts > ps:
+                    nxt.append((ps, ts))
+                if te < pe:
+                    nxt.append((te, pe))
+            pieces = nxt
+        out.extend({**b, "start": ps, "minutes": pe - ps} for ps, pe in pieces if pe - ps > 0)
     return out
