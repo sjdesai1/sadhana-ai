@@ -47,6 +47,8 @@ def offer(
     )
     key = f"{slot['provider_id']}-{slot_date}-{_hhmm(slot['start'])}"
     offered: list[str] = []
+    # anyone already offered this slot (it can open again after a move-up or a second cancellation) is not asked twice
+    asked = {r[0] for r in conn.execute(text("SELECT patient_id FROM refill_offers WHERE slot_key = :k"), {"k": key})}
     name = office.get("name", "your dental office")
     wait = settings.get("waitlist", {})
     waiting = conn.execute(
@@ -59,7 +61,7 @@ def offer(
     for pid, _, appt_id, code, minutes in waiting:
         if len(offered) >= cfg["offers_at_once"]:
             break
-        if pid == slot.get("patient_id") or (minutes or 0) > slot["minutes"]:
+        if pid == slot.get("patient_id") or pid in asked or (minutes or 0) > slot["minutes"]:
             continue
         if code and slot["provider_id"] not in sched.planner.eligible.get(code, {slot["provider_id"]}):
             continue  # scope of practice
@@ -91,7 +93,7 @@ def offer(
     for value, c in ranked:
         if value <= 0 or len(offered) >= cfg["offers_at_once"]:
             break
-        if c["patient_id"] in offered:
+        if c["patient_id"] in offered or c["patient_id"] in asked:
             continue
         contact, d = policy.decide(c["patient_id"], "slot_offer", day, c["code"])
         if d.status != "messaged" or c["code"] in settings["cosmetic_codes"]:

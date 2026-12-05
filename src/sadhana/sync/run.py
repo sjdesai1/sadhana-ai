@@ -45,6 +45,12 @@ def _loaded_columns(table) -> list[Column]:
     return [c for c in table.columns if not (c.primary_key and c.autoincrement is True)]
 
 
+SIMULATED_RUN_TABLES = (
+    "pending_bookings", "refill_offers", "waitlist", "conversations", "desk_tasks", "outreach_targets",
+    "outreach_results", "messages", "inbound_messages", "opt_outs", "uplift_scores",
+)  # fmt: skip
+
+
 def sync_office(engine: Engine, adapter: Adapter) -> dict[str, int]:
     office_id = adapter.office_id
     with engine.begin() as conn:
@@ -71,6 +77,11 @@ def sync_office(engine: Engine, adapter: Adapter) -> dict[str, int]:
                             )
                             n += 1
                     counts[table.name] = n
+                if adapter.source == "simulator":
+                    # a simulated office starts each run fresh: the snapshot knows nothing of a previous simulated
+                    # pilot's text bookings, offers or conversations (a real office keeps its pending bookings)
+                    for t in SIMULATED_RUN_TABLES:
+                        cur.execute(f"TRUNCATE {schema}.{t} RESTART IDENTITY")
             office = adapter.office()
             now = datetime.now(UTC)
             values = {
