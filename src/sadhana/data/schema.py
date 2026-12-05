@@ -320,6 +320,21 @@ uplift_scores = Table(  # how much outreach is expected to move each patient out
     Column("scored_at", DateTime(timezone=True), server_default=func.now()),
 )
 
+market_facts = Table(  # the office's market from public sources: describes the area, never a patient or a model input
+    "market_facts",
+    metadata,
+    _office(),
+    Column("key", String(64), primary_key=True),
+    Column("value", Numeric(14, 2)),
+    Column("text_value", Text),
+    Column("unit", String(16)),
+    Column("label", Text),
+    Column("source", Text),
+    Column("area", String(16)),  # zip, county or us
+    Column("as_of", Date),
+    Column("fetched_at", DateTime(timezone=True), server_default=func.now()),
+)
+
 slot_plan = Table(  # who to offer each open slot in the next two weeks, refreshed nightly
     "slot_plan",
     metadata,

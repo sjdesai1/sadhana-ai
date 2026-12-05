@@ -2,6 +2,17 @@
   "office_id": "solo_manhattan",
   "name": "Demo Solo Practice, Midtown Manhattan",
   "state": "NY",
+  "location": {
+    "note": "Where the office is: for the market report only. Area data describes the office's market, never a patient",
+    "zip": "10019",
+    "lat": 40.7651,
+    "lon": -73.9858,
+    "state_fips": "36",
+    "county_fips": "061",
+    "county": "New York County (Manhattan)",
+    "city": "nyc",
+    "state_abbr": "ny"
+  },
   "fee_multiplier": 1.0,
   "collection_rate": 0.97,
   "cash_discount": 0.05,

@@ -2,6 +2,17 @@
   "office_id": "holdout_bronx_medicaid",
   "name": "Hidden Test: Medicaid Group, South Bronx",
   "state": "NY",
+  "location": {
+    "note": "Where the office is: for the market report only. Area data describes the office's market, never a patient",
+    "zip": "10456",
+    "lat": 40.8303,
+    "lon": -73.908,
+    "state_fips": "36",
+    "county_fips": "005",
+    "county": "Bronx County",
+    "city": "nyc",
+    "state_abbr": "ny"
+  },
   "fee_multiplier": 0.8,
   "collection_rate": 0.94,
   "cash_discount": 0.05,

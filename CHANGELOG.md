@@ -6,6 +6,11 @@ each minor version is a finished milestone.
 ## [Unreleased]
 
 ### Added
+- The office's market (`make market`): Census ACS and LEHD, CDC PLACES, HRSA shortage areas, the NPI registry,
+  NYC building permits and MTA stations for the office's ZIP code and county; `location` in office configs,
+  `market_facts`, "Your market" in the monthly report; sample-answer tests, no internet in tests
+  (docs/16_m13_market.md)
+
 - Uplift model: who outreach moves, learned from the outreach group against the holdout (logistic regression
   with contacted interactions, calibrated); used to order outreach only when it beats the usual order and the
   segment rule on patients it was not fit on; `uplift_scores`, `sadhana_meta.uplift_models`, "Who outreach moves"

@@ -25,6 +25,7 @@ from sadhana.config import settings
 from sadhana.data.db import office_session
 from sadhana.economics import observed
 from sadhana.economics.engine import build, inputs_for
+from sadhana.market.build import insights as market_insights
 from sadhana.office_calendar import Calendar, holidays
 from sadhana.optimizer.horizon import _appointments, forecast_office
 
@@ -49,6 +50,8 @@ class Report:
     next_90: Row = field(default_factory=dict)
     segments: list[Row] = field(default_factory=list)  # outreach lift for new, established and lapsed patients
     retention: Row = field(default_factory=dict)  # active patients likely to leave within a year, and their value
+    market: list[Row] = field(default_factory=list)  # the office's area from public sources (make market)
+    market_insights: list[str] = field(default_factory=list)
     uplift: list[Row] = field(default_factory=list)  # who outreach moves: each group's model, and if it is used
     notes: list[str] = field(default_factory=list)
 
@@ -88,6 +91,8 @@ class Report:
             "next_90": self.next_90,
             "retention": self.retention,
             "uplift": self.uplift,
+            "market": self.market,
+            "market_insights": self.market_insights,
             "segments": self.segments,
             "notes": self.notes,
         }
@@ -326,6 +331,14 @@ def build_report(engine: Engine, office_id: str, today: date) -> Report:
                 {"o": office_id},
             ).mappings()
         ]
+    with office_session(engine, office_id) as conn:
+        report.market = [
+            {k: (float(v) if isinstance(v, Decimal) else v) for k, v in r.items()}
+            for r in conn.execute(
+                text("SELECT key, value, text_value, unit, label, source, area FROM market_facts ORDER BY key")
+            ).mappings()
+        ]
+    report.market_insights = market_insights({f["key"]: f for f in report.market})
     report.schedule = _schedule(engine, office, start)
     plan = forecast_office(engine, office_id, today).summary()
     report.next_90 = {k: plan[k] for k in ("utilization", "utilization_with_outreach", "outreach_value",

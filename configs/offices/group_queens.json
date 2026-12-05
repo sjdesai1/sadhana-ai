@@ -2,6 +2,17 @@
   "office_id": "group_queens",
   "name": "Demo Group Practice, Queens",
   "state": "NY",
+  "location": {
+    "note": "Where the office is: for the market report only. Area data describes the office's market, never a patient",
+    "zip": "11354",
+    "lat": 40.768,
+    "lon": -73.827,
+    "state_fips": "36",
+    "county_fips": "081",
+    "county": "Queens County",
+    "city": "nyc",
+    "state_abbr": "ny"
+  },
   "fee_multiplier": 0.85,
   "collection_rate": 0.96,
   "cash_discount": 0.05,
