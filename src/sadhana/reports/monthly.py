@@ -52,6 +52,7 @@ class Report:
     retention: Row = field(default_factory=dict)  # active patients likely to leave within a year, and their value
     market: list[Row] = field(default_factory=list)  # the office's area from public sources (make market)
     market_insights: list[str] = field(default_factory=list)
+    year_end: Row = field(default_factory=dict)  # Oct-Dec: benefits resetting Dec 31 and what outreach did with them
     uplift: list[Row] = field(default_factory=list)  # who outreach moves: each group's model, and if it is used
     notes: list[str] = field(default_factory=list)
 
@@ -93,6 +94,7 @@ class Report:
             "uplift": self.uplift,
             "market": self.market,
             "market_insights": self.market_insights,
+            "year_end": self.year_end,
             "segments": self.segments,
             "notes": self.notes,
         }
@@ -149,6 +151,28 @@ def _schedule(engine: Engine, office: Row, start: date) -> Row:
     prior_start = (last_start - timedelta(days=1)).replace(day=1)
     return {"month": last_start.strftime("%B %Y"), "last_month": month(last_start, last_end),
             "month_before": month(prior_start, last_start)}  # fmt: skip
+
+
+def _year_end(conn: Any) -> Row:
+    """The year-end push: who can still use a covered cleaning, what they booked, the dentist's notes."""
+    checkups, left, visits = conn.execute(
+        text("SELECT count(*), coalesce(sum(remaining), 0), coalesce(sum(visit_value), 0) FROM year_end_checkups")
+    ).one()
+    notes, open_value = conn.execute(text("SELECT count(*), coalesce(sum(open_value), 0) FROM year_end_notes")).one()
+    cosmetic = conn.execute(text("SELECT count(*) FROM year_end_cosmetic")).scalar() or 0
+    contacted, booked = conn.execute(
+        text(
+            "SELECT count(*), count(*) FILTER (WHERE r.success) FROM outreach_targets t "
+            "JOIN outreach_results r USING (target_id) WHERE t.ref_id LIKE 'yearend-%' AND t.arm = 'outreach' "
+            "AND t.status IN ('messaged', 'desk_call')"
+        )
+    ).one()
+    if not (checkups or notes or contacted):
+        return {}
+    return {"covered_checkups": int(checkups), "benefits_left": round(float(left), 2),
+            "visit_value": round(float(visits), 2), "contacted": int(contacted),
+            "booked": int(booked), "notes": int(notes), "notes_open_value": round(float(open_value), 2),
+            "cosmetic_for_review": int(cosmetic)}  # fmt: skip
 
 
 def build_report(engine: Engine, office_id: str, today: date) -> Report:
@@ -339,6 +363,8 @@ def build_report(engine: Engine, office_id: str, today: date) -> Report:
             ).mappings()
         ]
     report.market_insights = market_insights({f["key"]: f for f in report.market})
+    with office_session(engine, office_id) as conn:
+        report.year_end = _year_end(conn)
     report.schedule = _schedule(engine, office, start)
     plan = forecast_office(engine, office_id, today).summary()
     report.next_90 = {k: plan[k] for k in ("utilization", "utilization_with_outreach", "outreach_value",

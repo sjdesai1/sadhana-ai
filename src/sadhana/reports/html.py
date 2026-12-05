@@ -118,6 +118,21 @@ def render(report: Report) -> str:
         if market_rows
         else ""
     )
+    ye = r.get("year_end") or {}
+    year_end = (
+        "<h2>Insurance resetting Dec 31</h2><ul>"
+        f"<li>{ye['covered_checkups']:,} patients can still use this year's covered cleaning and exam, about "
+        f"{_money(ye['visit_value'])} of visits ({_money(ye['benefits_left'])} unused on their plans in total). "
+        f"Outreach reached {ye['contacted']:,} of them first among cleanings due; {ye['booked']:,} booked.</li>"
+        f"<li>{ye['notes']:,} booked visits have a note for the dentist: benefits left and diagnosed work not yet "
+        f"booked ({_money(ye['notes_open_value'])}).</li>"
+        f"<li>{ye['cosmetic_for_review']:,} cosmetic items wait for the dentist's review: only patients who agreed "
+        "to marketing, paid out of pocket.</li></ul>"
+        "<p class=note>Preventive and diagnosed care only. The booked count is what outreach reached, before "
+        "comparing with the holdout; the recall lift above is the measured difference.</p>"
+        if ye
+        else ""
+    )
     rt = r.get("retention") or {}
     retention = (
         f"<h2>Patients likely to leave</h2><p>{rt['high_risk']:,} of {rt['active_patients']:,} active patients have "
@@ -153,6 +168,8 @@ Margin to the office after labor, lab and materials: {_money(r["margin_total"])}
 {segments}
 
 {uplift}
+
+{year_end}
 
 {retention}
 

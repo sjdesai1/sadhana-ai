@@ -105,7 +105,7 @@ def render(key: str, language: str | None, channel: str = "sms", **fields: Any) 
     """The message for one purpose in the patient's language, with the opt-out line for the channel."""
     code = language_code(language)
     body = TEMPLATES[key].get(code, TEMPLATES[key]["en"]).format(**fields)
-    if fields.get("benefits_expiring") and key in ("treatment", "slot_offer"):
+    if fields.get("benefits_expiring") and key in ("treatment", "slot_offer", "recall"):
         body += TEMPLATES["benefits_note"][code]
     if key in REPLIES:
         return body

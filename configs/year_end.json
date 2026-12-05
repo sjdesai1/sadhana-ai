@@ -1,0 +1,10 @@
+{
+  "note": "Year-end insurance push: benefits that reset Dec 31. Preventive and diagnosed care only; cosmetic only with marketing consent, out of pocket and approved by the dentist",
+  "months": [10, 11, 12],
+  "cleaning_codes": ["D1110", "D1120", "D4910"],
+  "cleanings_per_year": 2,
+  "checkup_visit_codes": ["D1110", "D0120"],
+  "months_between_cleanings": 6,
+  "note_days_ahead": 21,
+  "cosmetic_codes": ["D9972", "D8090", "D2962"]
+}

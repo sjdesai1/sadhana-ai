@@ -16,6 +16,7 @@ from sadhana.data.schema import at_risk_visits, overbook_suggestions, slot_plan
 from sadhana.economics import observed
 from sadhana.economics.engine import inputs_for
 from sadhana.models import features
+from sadhana.optimizer import year_end
 from sadhana.optimizer.plan import AtRisk, Fill, Overbook, Planner, as_rows
 
 
@@ -32,6 +33,7 @@ class PlanResult:
     payers_flagged: list[str] = field(default_factory=list)
     outreach_lift: dict[str, float] = field(default_factory=dict)
     lift_source: dict[str, str] = field(default_factory=dict)
+    year_end: dict[str, Any] = field(default_factory=dict)  # Oct-Dec: covered checkups, dentist notes, cosmetic
 
     @property
     def expected_value(self) -> float:
@@ -56,6 +58,7 @@ class PlanResult:
             "overbook_net": round(sum(o.net for o in self.overbook), 2),
             "outreach_lift": self.outreach_lift,
             "lift_source": self.lift_source,
+            "year_end": self.year_end,
         }
 
 
@@ -169,4 +172,7 @@ def plan_office(engine: Engine, office_id: str, today: date) -> PlanResult:
             conn.execute(insert(at_risk_visits), [{"office_id": office_id, **r} for r in as_rows(risky)])
         if extra:
             conn.execute(insert(overbook_suggestions), [{"office_id": office_id, **r} for r in as_rows(extra)])
+        ye = year_end.build(conn, office, today, settings.configs_dir)
+        year_end.save(conn, office_id, ye)
+        result.year_end = ye.summary()
     return result
