@@ -99,3 +99,23 @@ def test_report_is_empty_before_any_outreach(engine, report) -> None:
             conn.execute(text(f"DELETE FROM {t}"))
     empty = build_report(engine, OFFICE, SIM_TODAY).as_dict()
     assert empty["recovered"] == [] and empty["recovered_total"] == 0 and empty["outreach"]["messages"] == 0
+
+
+def test_report_shows_the_market_when_it_has_been_built(engine, report) -> None:
+    from test_market import AS_OF, _cfg, sample_get
+    from test_market import OFFICE as OFFICE_CONFIG
+
+    from sadhana.market.build import build_facts, fetch, own_new_patients_month, save_facts
+
+    cfg = _cfg()
+    m = fetch(OFFICE_CONFIG, cfg, sample_get(), AS_OF)
+    with office_session(engine, OFFICE) as conn:
+        save_facts(conn, OFFICE, AS_OF, build_facts(m, cfg, own_new_patients_month(conn, AS_OF)))
+    try:
+        again = build_report(engine, OFFICE, SIM_TODAY)
+        page = render(again)
+        assert "Your market" in page and "Residents per dentist" in page
+        assert any("new patients a month" in x for x in again.market_insights)
+    finally:
+        with office_session(engine, OFFICE) as conn:
+            conn.execute(text("DELETE FROM market_facts"))

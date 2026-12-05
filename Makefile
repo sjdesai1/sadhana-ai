@@ -80,6 +80,10 @@ outreach:       ## simulated outreach pilot: messages, replies, opt-outs, then t
 evals:          ## the scorecard: simulate every office and scenario, run the whole product, grade it (slow, about 10 min)
 	uv run python -m sadhana.evals $(o)
 
+# ---- stage 1 item 5: market ----
+market:         ## the office's market from free public sources (needs the internet; make market offline=1 to rebuild)
+	uv run python -m sadhana.market $(o) $(if $(offline),--offline,)
+
 # ---- milestone 9: reports ----
 report:         ## the monthly office report and the return on Sadhana (make outreach first)
 	uv run python -m sadhana.reports $(o)

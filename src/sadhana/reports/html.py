@@ -94,6 +94,30 @@ def render(report: Report) -> str:
         if up
         else ""
     )
+    shown = ("population", "movers", "new_residents_seeing_dentist_month", "daytime_jobs", "median_income",
+             "dental_visit_pct", "dentists", "residents_per_dentist", "new_practices_12mo", "county_dental_hpsas",
+             "new_building_permits_12mo", "subway_stations_nearby", "uninsured_pct")  # fmt: skip
+    facts = {f["key"]: f for f in r.get("market") or []}
+
+    def _fact(f: dict) -> str:
+        if f["value"] is None:
+            return escape(f["text_value"] or "")
+        if f["unit"] == "$":
+            return _money(f["value"])
+        return f"{f['value']:,.0f}%" if f["unit"] == "%" else f"{f['value']:,.0f}"
+
+    market_rows = "".join(
+        f"<tr><td>{escape(facts[k]['label'])}</td><td class=n>{_fact(facts[k])}</td></tr>" for k in shown if k in facts
+    )
+    market = (
+        "<h2>Your market</h2><ul>"
+        + "".join(f"<li>{escape(x)}</li>" for x in r.get("market_insights") or [])
+        + f"</ul><table>{market_rows}</table><p class=note>Public sources for the office's ZIP code and county: US "
+        "Census (ACS, LEHD), CDC PLACES, HRSA, the NPI registry, NYC Open Data, MTA. About the area, never about a "
+        "patient.</p>"
+        if market_rows
+        else ""
+    )
     rt = r.get("retention") or {}
     retention = (
         f"<h2>Patients likely to leave</h2><p>{rt['high_risk']:,} of {rt['active_patients']:,} active patients have "
@@ -131,6 +155,8 @@ Margin to the office after labor, lab and materials: {_money(r["margin_total"])}
 {uplift}
 
 {retention}
+
+{market}
 
 <h2>The schedule in {escape(s["month"])}</h2>
 <table><tr><th></th><th class=n>{escape(s["month"])}</th><th class=n>Month before</th></tr>
