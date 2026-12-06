@@ -30,5 +30,19 @@
     "note": "Morning huddle flags: missed-visit chance at least 1.5x the office's average (and at least 5%), churn risk of 60% or more, a family balance of $25 or more, insurance re-check in the first three weeks of January",
     "miss_risk_vs_average": 1.5,
     "miss_risk_floor": 0.05
+  },
+  "digest": {
+    "compare_weeks": 4,
+    "new_patient_days": 180,
+    "perio_days": 120,
+    "cleaning_due_days": 183,
+    "prebook_target": 0.8,
+    "perio_target": 0.8,
+    "open_hygiene_hours": 4,
+    "accepted_min_value": 1000,
+    "opt_out_rate": 0.02,
+    "max_actions": 6,
+    "note": "Weekly owner digest: last week against the four weeks before; new patients first seen 6 to 12 months ago; perio maintenance on schedule if seen within 4 months or booked; postcards for active patients over 6 months since a cleaning with nothing booked whom texts cannot reach. Action lines only past these thresholds",
+    "accepted_days": 365
   }
 }

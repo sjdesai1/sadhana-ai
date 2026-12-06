@@ -1,5 +1,5 @@
 # Shortcuts. Each target is just the docker / python command written next to it.
-.PHONY: setup up down reset ps logs test lint check format cov typecheck audit upgrade economics dagster sim sync db models optimize outreach evals report
+.PHONY: setup up down reset ps logs test lint check format cov typecheck audit upgrade economics dagster sim sync db models optimize outreach evals report huddle digest market
 
 setup:          ## one-time: create .env, the local Python environment and the git hooks
 	@test -f .env || cp .env.example .env
@@ -87,6 +87,9 @@ market:         ## the office's market from free public sources (needs the inter
 # ---- milestone 9: reports ----
 huddle:         ## the morning huddle sheet for the next booked day (make models first for risk flags)
 	uv run python -m sadhana.practice $(o)
+
+digest:         ## the weekly owner digest and postcard list (make digest end=2026-11-08; make outreach first for Sadhana's week)
+	uv run python -m sadhana.practice.digest $(o) $(if $(end),--end $(end),)
 
 report:         ## the monthly office report and the return on Sadhana (make outreach first)
 	uv run python -m sadhana.reports $(o)
