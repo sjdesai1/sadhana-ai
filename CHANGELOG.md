@@ -12,6 +12,10 @@ each minor version is a finished milestone.
   interval that is far too narrow; the lift itself is unchanged
 
 ### Added
+- Morning huddle sheet (`make huddle`, `GET /offices/{id}/huddle`): each booked visit flagged for missed-visit
+  risk, balance to collect, insurance to re-check, diagnosed work to discuss, likely to leave and family due; scheduled
+  production against a usual day; who left without a next visit (docs/21_m18_huddle.md)
+
 - Provider scorecards (last 90 days: production per hour, missed visits, treatment acceptance for dentists,
   pre-booking, perio share and production against wage for hygienists, with notes against targets) and a fee
   schedule check (fees below a payer's schedule, codes billed at more than one fee, where write-offs go) in the

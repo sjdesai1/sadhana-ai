@@ -3,11 +3,15 @@
   "window_days": 90,
   "acceptance_lag_days": 30,
   "recare_months": 7,
-  "perio_codes": ["D4341", "D4342", "D4910"],
+  "perio_codes": [
+    "D4341",
+    "D4342",
+    "D4910"
+  ],
   "targets": {
-    "missed_rate": 0.10,
-    "hygiene_recare": 0.80,
-    "treatment_acceptance": 0.60,
+    "missed_rate": 0.1,
+    "hygiene_recare": 0.8,
+    "treatment_acceptance": 0.6,
     "hygiene_production_to_wage": 3.0,
     "note": "Missed visits under 10%; 80% of hygiene patients back or booked within 7 months; 60% of diagnosed treatment accepted; hygiene production about 3x the hygienist's wage"
   },
@@ -16,5 +20,15 @@
     "low_payer_ratio": 0.55,
     "top_codes": 5,
     "note": "A payer allowing under 55% of the office fee on average is flagged; codes billed at more than one fee are flagged as likely schedule errors"
+  },
+  "huddle": {
+    "churn_risk": 0.6,
+    "balance_min": 25,
+    "new_year_days": 21,
+    "cleaning_due_days": 183,
+    "usual_days": 90,
+    "note": "Morning huddle flags: missed-visit chance at least 1.5x the office's average (and at least 5%), churn risk of 60% or more, a family balance of $25 or more, insurance re-check in the first three weeks of January",
+    "miss_risk_vs_average": 1.5,
+    "miss_risk_floor": 0.05
   }
 }

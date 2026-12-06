@@ -20,6 +20,7 @@ from sadhana.data import queries
 from sadhana.data.db import get_engine, office_session
 from sadhana.economics.engine import build, load_inputs
 from sadhana.messaging.policy import load_settings as load_messaging
+from sadhana.practice import huddle
 from sadhana.reports.html import render as render_report
 from sadhana.reports.monthly import build_report
 from sadhana.simulator.population import SIM_TODAY
@@ -163,6 +164,24 @@ def office_patients_at_risk(office_id: str, limit: int = Query(50, ge=1, le=1000
             {"n": limit},
         ).mappings()
         return [{k: (v if k == "patient_id" else float(v)) for k, v in r.items()} for r in rows]
+
+
+@app.get("/offices/{office_id}/huddle")
+def office_huddle(office_id: str, day: str | None = None) -> dict[str, Any]:
+    """The morning huddle (?day=YYYY-MM-DD, default the next booked day): the day's visits with what each needs, and
+    who left without a next visit booked."""
+    office, today = _synced_office(office_id)
+    try:
+        asked = date.fromisoformat(day) if day else None
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="day must be YYYY-MM-DD") from exc
+    with office_session(engine(), office_id) as conn:
+        when = asked or huddle.next_day(conn, today)
+        if when is None:
+            raise HTTPException(status_code=404, detail="no visits booked ahead")
+        h = huddle.build(conn, office, when, settings.configs_dir)
+    left = [{**r, "visit_date": r["visit_date"].isoformat()} for r in h["left_unbooked"]]
+    return {**h, "date": h["date"].isoformat(), "left_unbooked": left}
 
 
 def _plain(row: Any) -> dict[str, Any]:
