@@ -36,7 +36,8 @@ Product versions (v1 launch, then v2 to v5), pricing and verticals: `docs/strate
 - January restart list and outreach; back-to-back family cleaning offers in the slot plan
 - Earlier-time waitlist: WAIT replies, freed slots offered to the waitlist first, moves cascade
 - Provider scorecards and the fee schedule check in the monthly report
-- Last updated with: item 10, provider scorecards and fee check
+- Morning huddle sheet (`make huddle`, `/offices/{id}/huddle`) with front desk alerts
+- Last updated with: item 11, daily huddle sheet
 
 ## Next
 
@@ -55,7 +56,7 @@ Stage 1, before demo mode (product v1). Each item adds its own scorecard checks 
 8. Family scheduling: done (docs/18_m15_new_year_family.md), back-to-back times for the rest of the household
 9. Earlier-appointment waitlist: done (docs/19_m16_waitlist.md), patients reply WAIT; freed slots go to them first
 10. Provider scorecards and the fee schedule check: done (docs/20_m17_providers_fees.md)
-11. Daily huddle sheet and front desk alerts: at-risk visits, balances to collect at check-in, insurance to
+11. Daily huddle sheet and front desk alerts: done (docs/21_m18_huddle.md), at-risk visits, balances to collect at check-in, insurance to
     re-check, patients who left without their next visit booked
 12. Weekly owner digest and metrics: production pace, new patient retention, aging claims, pre-booking rate,
     perio upkeep, recall lists for postcards

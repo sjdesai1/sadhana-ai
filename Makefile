@@ -85,5 +85,8 @@ market:         ## the office's market from free public sources (needs the inter
 	uv run python -m sadhana.market $(o) $(if $(offline),--offline,)
 
 # ---- milestone 9: reports ----
+huddle:         ## the morning huddle sheet for the next booked day (make models first for risk flags)
+	uv run python -m sadhana.practice $(o)
+
 report:         ## the monthly office report and the return on Sadhana (make outreach first)
 	uv run python -m sadhana.reports $(o)
