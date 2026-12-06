@@ -1,0 +1,20 @@
+{
+  "note": "Provider scorecards and the fee schedule check: for the owner and providers, never shown to patients. Targets are common rules of thumb; adjust per office",
+  "window_days": 90,
+  "acceptance_lag_days": 30,
+  "recare_months": 7,
+  "perio_codes": ["D4341", "D4342", "D4910"],
+  "targets": {
+    "missed_rate": 0.10,
+    "hygiene_recare": 0.80,
+    "treatment_acceptance": 0.60,
+    "hygiene_production_to_wage": 3.0,
+    "note": "Missed visits under 10%; 80% of hygiene patients back or booked within 7 months; 60% of diagnosed treatment accepted; hygiene production about 3x the hygienist's wage"
+  },
+  "fees": {
+    "window_days": 365,
+    "low_payer_ratio": 0.55,
+    "top_codes": 5,
+    "note": "A payer allowing under 55% of the office fee on average is flagged; codes billed at more than one fee are flagged as likely schedule errors"
+  }
+}

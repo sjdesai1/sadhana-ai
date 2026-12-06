@@ -12,6 +12,11 @@ each minor version is a finished milestone.
   interval that is far too narrow; the lift itself is unchanged
 
 ### Added
+- Provider scorecards (last 90 days: production per hour, missed visits, treatment acceptance for dentists,
+  pre-booking, perio share and production against wage for hygienists, with notes against targets) and a fee
+  schedule check (fees below a payer's schedule, codes billed at more than one fee, where write-offs go) in the
+  monthly report (`configs/practice.json`, docs/20_m17_providers_fees.md)
+
 - Earlier-time waitlist: bookings more than two weeks out offer "Reply WAIT"; freed slots go to the waitlist
   first, and a yes moves the visit up and offers the later time in turn (`waitlist`, `refill_offers.moves_appt`)
   (docs/19_m16_waitlist.md)
