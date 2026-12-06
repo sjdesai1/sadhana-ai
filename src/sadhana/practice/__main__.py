@@ -25,7 +25,8 @@ def main() -> None:
     engine = get_engine()
     with engine.connect() as conn:
         offices = {r[0]: r[1] for r in conn.execute(text("SELECT office_id, config FROM sadhana_meta.offices"))}
-    for office_id in args.offices or sorted(offices):
+    demo = sorted(p.stem for p in (settings.configs_dir / "offices").glob("*.json"))
+    for office_id in args.offices or [o for o in demo if o in offices]:
         office = offices[office_id]
         with office_session(engine, office_id) as conn:
             day = args.date or huddle.next_day(conn, SIM_TODAY)

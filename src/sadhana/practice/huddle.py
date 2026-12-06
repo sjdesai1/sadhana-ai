@@ -58,6 +58,10 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
         r["entity_id"]: float(r["score"])
         for r in _rows(conn, "SELECT entity_id, score FROM scores WHERE model = 'missed_visit'")
     }
+    # at risk: well above this office's own average chance of a missed visit (a fixed cut-off flags almost nobody
+    # where missed visits are rare, and almost everybody where they are common)
+    average = sum(miss.values()) / len(miss) if miss else 0.0
+    miss_cut = max(cfg["miss_risk_floor"], cfg["miss_risk_vs_average"] * average)
     churn = {
         r["patient_id"]: float(r["churn_risk"])
         for r in _rows(conn, "SELECT patient_id, churn_risk FROM patient_value WHERE patient_id = ANY(:p)", {"p": pids})
@@ -113,7 +117,7 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
     out_visits = []
     for v in visits:
         pid, flags = v["patient_id"], []
-        if miss.get(v["appt_id"], 0.0) >= cfg["miss_risk"]:
+        if miss_cut and miss.get(v["appt_id"], 0.0) >= miss_cut:
             flags.append({"kind": "at_risk", "text": f"{miss[v['appt_id']]:.0%} chance of missing: confirm by phone"})
         owed = balances.get(guarantor.get(pid, pid), 0.0)
         if owed >= cfg["balance_min"]:
@@ -150,17 +154,22 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
         out_visits.append({**v, "flags": flags})
 
     produced = sum(fees.get(c, 0.0) for v in visits for c in v["codes"].split())
-    usual = conn.execute(
+    # the usual day on the same footing: fees of the codes on each day's completed visits, last 90 days
+    per_day: dict[date, float] = {}
+    for d, codes in conn.execute(
         text(
-            "SELECT avg(t) FROM (SELECT date, sum(fee) AS t FROM ledger WHERE date > :s AND date < :d GROUP BY date) x"
+            "SELECT date, coalesce(codes, '') FROM appointments WHERE status = 'completed' AND date > :s AND date < :d"
         ),
         {"s": day - timedelta(days=cfg["usual_days"]), "d": day},
-    ).scalar()
+    ):
+        per_day[d] = per_day.get(d, 0.0) + sum(fees.get(c, 0.0) for c in codes.split())
+    usual = sum(per_day.values()) / len(per_day) if per_day else None
     return {
         "date": day,
         "visits": out_visits,
         "production_scheduled": round(produced, 2),
         "usual_production": round(float(usual), 2) if usual else None,
+        "miss_cut": round(miss_cut, 4),
         "counts": {
             k: sum(any(f["kind"] == k for f in v["flags"]) for v in out_visits)
             for k in ("at_risk", "balance", "insurance", "treatment", "likely_to_leave", "family")

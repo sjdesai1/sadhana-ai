@@ -6,7 +6,8 @@ For the office team only; nothing on it is sent to patients. Settings: `huddle` 
 
 ## Each booked visit, with what it needs
 
-- At risk of missing: missed-visit chance of 20% or more, so confirm by phone
+- At risk of missing: missed-visit chance at least 1.5 times the office's average (and at least 5%), so confirm
+  by phone. Relative to the office, since a fixed cut-off flags almost nobody where missed visits are rare
 - Balance to collect: the family's own balance of $25 or more (not what insurance still owes), at check-in
 - Insurance to re-check: the first three weeks of January (new plan year), no benefits on file for this year,
   this year's benefits used up (the patient pays), or the payer on file differs from the benefits on file
@@ -16,8 +17,8 @@ For the office team only; nothing on it is sent to patients. Settings: `huddle` 
 
 ## The day at a glance
 
-Scheduled production against the office's usual day (average daily production over the last 90 days), and counts
-of each flag.
+Scheduled production against the office's usual day, both measured the same way: the fees of the codes on the
+day's visits (the usual day averages the last 90 days of completed visits). Then counts of each flag.
 
 ## Left without a next visit
 

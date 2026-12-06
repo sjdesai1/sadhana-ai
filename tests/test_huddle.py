@@ -47,10 +47,12 @@ def test_flags_follow_the_data(engine, sheet) -> None:
     for v in sheet["visits"]:
         kinds = {f["kind"] for f in v["flags"]}
         assert kinds <= KINDS
-        assert ("at_risk" in kinds) == (float(miss.get(v["appt_id"], 0)) >= cfg["miss_risk"])
+        assert ("at_risk" in kinds) == (float(miss.get(v["appt_id"], 0)) >= sheet["miss_cut"])
         assert ("treatment" in kinds) == (v["patient_id"] in open_tx)
-    assert sheet["counts"]["treatment"] > 0
+    assert sheet["counts"]["treatment"] > 0 and sheet["miss_cut"] >= cfg["miss_risk_floor"]
     assert sheet["production_scheduled"] > 0 and sheet["usual_production"] > 0
+    # the usual day is measured like the scheduled one, so an ordinary day lands near it
+    assert 0.4 < sheet["production_scheduled"] / sheet["usual_production"] < 2.5
 
 
 def test_left_unbooked_really_have_nothing_booked(engine, sheet) -> None:
