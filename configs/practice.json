@@ -42,6 +42,7 @@
     "accepted_min_value": 1000,
     "opt_out_rate": 0.02,
     "max_actions": 6,
-    "note": "Weekly owner digest: last week against the four weeks before; new patients first seen 6 to 12 months ago; perio maintenance on schedule if seen within 4 months or booked; postcards for active patients over 6 months since a cleaning with nothing booked whom texts cannot reach. Action lines only past these thresholds"
+    "note": "Weekly owner digest: last week against the four weeks before; new patients first seen 6 to 12 months ago; perio maintenance on schedule if seen within 4 months or booked; postcards for active patients over 6 months since a cleaning with nothing booked whom texts cannot reach. Action lines only past these thresholds",
+    "accepted_days": 365
   }
 }

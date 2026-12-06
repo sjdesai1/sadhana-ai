@@ -12,7 +12,7 @@ its fixed today: the pilot's first week (`make digest end=2026-11-15` for anothe
 
 Up to six lines, most pressing first, each only past its threshold: missed visits over the 10% target, four or
 more hygiene hours open next week (with the emptiest day), under 80% of cleaning patients leaving with the next
-visit booked, $1,000 or more of accepted treatment with no visit, insurance claims waiting over 60 days, perio
+visit booked, $1,000 or more of treatment accepted in the last year by active patients with no visit, insurance claims waiting over 60 days, perio
 maintenance under 80% on schedule, the postcard list, open front desk tasks, opt-outs over 2% of messages.
 A quiet week says nothing needs attention.
 

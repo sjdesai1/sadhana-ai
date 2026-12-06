@@ -137,8 +137,17 @@ def test_actions_appear_only_past_their_thresholds() -> None:
             "accepted_not_booked": (8, 9200.0)}  # fmt: skip
     acts = digest.actions(busy, cfg)
     assert any("Missed visits ran 15%" in a for a in acts) and any("12 hygiene hours" in a for a in acts)
-    assert any("$9,200 of accepted treatment" in a for a in acts) and any("60% of cleaning" in a for a in acts)
+    assert any("$9,200 of treatment accepted" in a for a in acts) and any("60% of cleaning" in a for a in acts)
     assert len(acts) <= cfg["max_actions"]
+
+
+def test_accepted_work_is_recent_and_from_active_patients(engine, office, week) -> None:
+    n, value = week["accepted_not_booked"]
+    oe = week["office"]["end"]
+    with office_session(engine, OFFICE) as conn:
+        everything = conn.execute(text("SELECT count(*) FROM treatment_plan WHERE status = 'accepted'")).scalar()
+        old = digest.accepted_not_booked(conn, office_fees(office, settings.configs_dir), oe, 3650)
+    assert 0 <= n <= old[0] <= everything and value <= old[1]
 
 
 def test_page_and_endpoint(week) -> None:

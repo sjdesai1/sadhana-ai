@@ -294,8 +294,19 @@ def next_week(conn: Connection, office: Row, fees: dict[str, float], start: date
     }
 
 
-def accepted_not_booked(conn: Connection, fees: dict[str, float]) -> tuple[int, float]:
-    codes = [c for (c,) in conn.execute(text("SELECT code FROM treatment_plan WHERE status = 'accepted'"))]
+def accepted_not_booked(conn: Connection, fees: dict[str, float], oe: date, days: int) -> tuple[int, float]:
+    """Diagnosed work accepted in the last year by active patients, with no visit booked. Older acceptances and
+    patients who left are history, not something the desk can act on this week."""
+    codes = [
+        c
+        for (c,) in conn.execute(
+            text(
+                "SELECT t.code FROM treatment_plan t JOIN patient_status s USING (patient_id) WHERE t.status = "
+                "'accepted' AND s.status = 'active' AND t.status_on > :since AND t.status_on <= :e"
+            ),
+            {"since": oe - timedelta(days=days), "e": oe},
+        )
+    ]
     return len(codes), round(sum(fees.get(c, 0.0) for c in codes), 2)
 
 
@@ -315,7 +326,7 @@ def actions(d: Row, cfg: Row) -> list[str]:
                    f"of {cfg['prebook_target']:.0%}: book it at checkout.")  # fmt: skip
     n, value = d["accepted_not_booked"]
     if value >= cfg["accepted_min_value"]:
-        out.append(f"${value:,.0f} of accepted treatment has no visit booked ({n} items).")
+        out.append(f"${value:,.0f} of treatment accepted in the last year has no visit booked ({n} items).")
     if h:
         late = [h["claims_waiting"][b] for b in ("61-90", "90+")]
         if sum(x["claims"] for x in late):
@@ -323,7 +334,8 @@ def actions(d: Row, cfg: Row) -> list[str]:
                        f"(${sum(x['expected'] for x in late):,.0f} expected): follow up with the payers.")  # fmt: skip
         overdue = h["perio_patients"] - h["perio_on_schedule"]
         if h["perio_rate"] is not None and h["perio_rate"] < cfg["perio_target"]:
-            out.append(f"{overdue} perio maintenance patients are past due, with nothing booked.")
+            out.append(f"{overdue} of {h['perio_patients']} perio maintenance patients are past due, with nothing "
+                       "booked.")  # fmt: skip
         if h["postcards"]:
             out.append(f"{len(h['postcards'])} overdue patients cannot get texts: the postcard list is ready.")
     if s["desk_open"]:
@@ -340,7 +352,8 @@ def build(conn: Connection, office: Row, end: date, configs_dir: Path) -> Row:
     d["health"] = health(conn, fees, d["office"]["end"], cfg) if d["office"] else {}
     d["sadhana"] = sadhana_week(conn, fees, end - timedelta(days=6), end)
     d["next_week"] = next_week(conn, office, fees, end + timedelta(days=1))
-    d["accepted_not_booked"] = accepted_not_booked(conn, fees)
+    oe = d["office"]["end"] if d["office"] else end
+    d["accepted_not_booked"] = accepted_not_booked(conn, fees, oe, cfg["accepted_days"])
     d["actions"] = actions(d, cfg)
     return d
 
