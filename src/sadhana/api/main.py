@@ -5,6 +5,7 @@ from functools import lru_cache
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 from sqlalchemy import Engine, text
@@ -20,7 +21,7 @@ from sadhana.data import queries
 from sadhana.data.db import get_engine, office_session
 from sadhana.economics.engine import build, load_inputs
 from sadhana.messaging.policy import load_settings as load_messaging
-from sadhana.practice import huddle
+from sadhana.practice import digest, huddle
 from sadhana.reports.html import render as render_report
 from sadhana.reports.monthly import build_report
 from sadhana.simulator.population import SIM_TODAY
@@ -182,6 +183,20 @@ def office_huddle(office_id: str, day: str | None = None) -> dict[str, Any]:
         h = huddle.build(conn, office, when, settings.configs_dir)
     left = [{**r, "visit_date": r["visit_date"].isoformat()} for r in h["left_unbooked"]]
     return {**h, "date": h["date"].isoformat(), "left_unbooked": left}
+
+
+@app.get("/offices/{office_id}/digest")
+def office_digest(office_id: str, end: str | None = None) -> dict[str, Any]:
+    """The weekly owner digest for the week ending `end` (YYYY-MM-DD, default the latest Sunday; for a simulated
+    office, the pilot's first week): the office's week, practice health, Sadhana's week, next week, what to act on."""
+    office, today = _synced_office(office_id)
+    try:
+        week_end = date.fromisoformat(end) if end else digest.default_end(today, today == SIMULATED_TODAY)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="end must be YYYY-MM-DD") from exc
+    with office_session(engine(), office_id) as conn:
+        d = digest.build(conn, office, week_end, settings.configs_dir)
+    return jsonable_encoder(d)
 
 
 def _plain(row: Any) -> dict[str, Any]:
