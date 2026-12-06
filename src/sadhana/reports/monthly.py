@@ -28,6 +28,8 @@ from sadhana.economics.engine import build, inputs_for
 from sadhana.market.build import insights as market_insights
 from sadhana.office_calendar import Calendar, holidays
 from sadhana.optimizer.horizon import _appointments, forecast_office
+from sadhana.practice import fees as fee_check
+from sadhana.practice import scorecards
 
 Row = dict[str, Any]
 
@@ -53,6 +55,8 @@ class Report:
     market: list[Row] = field(default_factory=list)  # the office's area from public sources (make market)
     market_insights: list[str] = field(default_factory=list)
     year_end: Row = field(default_factory=dict)  # Oct-Dec: benefits resetting Dec 31 and what outreach did with them
+    providers: list[Row] = field(default_factory=list)  # provider scorecards, last 90 days (for the owner)
+    fees: Row = field(default_factory=dict)  # fee schedule check, last 12 months of claims
     uplift: list[Row] = field(default_factory=list)  # who outreach moves: each group's model, and if it is used
     notes: list[str] = field(default_factory=list)
 
@@ -95,6 +99,8 @@ class Report:
             "market": self.market,
             "market_insights": self.market_insights,
             "year_end": self.year_end,
+            "providers": self.providers,
+            "fees": self.fees,
             "segments": self.segments,
             "notes": self.notes,
         }
@@ -365,6 +371,8 @@ def build_report(engine: Engine, office_id: str, today: date) -> Report:
     report.market_insights = market_insights({f["key"]: f for f in report.market})
     with office_session(engine, office_id) as conn:
         report.year_end = _year_end(conn)
+        report.providers = scorecards.build(conn, office, today, settings.configs_dir)
+        report.fees = fee_check.check(conn, today, scorecards.load_settings(settings.configs_dir))
     report.schedule = _schedule(engine, office, start)
     plan = forecast_office(engine, office_id, today).summary()
     report.next_90 = {k: plan[k] for k in ("utilization", "utilization_with_outreach", "outreach_value",

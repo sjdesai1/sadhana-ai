@@ -133,6 +133,55 @@ def render(report: Report) -> str:
         if ye
         else ""
     )
+
+    def _opt(v: float | None, kind: str) -> str:
+        if v is None:
+            return ""
+        return _money(v) if kind == "$" else (f"{v:.0%}" if kind == "%" else f"{v:.1f}x")
+
+    provider_rows = "".join(
+        f"<tr><td>{escape(p['provider_id'])}</td><td>{escape(p['role'].replace('_', ' '))}</td>"
+        f"<td class=n>{p['visits']:,}</td><td class=n>{_opt(p['production_per_hour'], '$')}</td>"
+        f"<td class=n>{_opt(p['missed_rate'], '%')}</td><td class=n>{_opt(p['acceptance'], '%')}</td>"
+        f"<td class=n>{_opt(p['recare'], '%')}</td><td class=n>{_opt(p['production_to_wage'], 'x')}</td></tr>"
+        for p in r.get("providers") or []
+    )
+    provider_notes = "".join(
+        f"<li>{escape(p['provider_id'])}: {escape(n)}</li>" for p in r.get("providers") or [] for n in p["notes"]
+    )
+    providers = (
+        "<h2>Providers, last 90 days</h2><table><tr><th>Provider</th><th>Role</th><th>Visits</th><th>Per hour</th>"
+        "<th>Missed</th><th>Treatment accepted</th><th>Cleanings back or booked</th><th>Production / wage</th></tr>"
+        f"{provider_rows}</table>"
+        + (f"<ul>{provider_notes}</ul>" if provider_notes else "")
+        + "<p class=note>For the owner and providers, to coach and plan; never shown to patients.</p>"
+        if provider_rows
+        else ""
+    )
+    fz = r.get("fees") or {}
+    fee_items = []
+    if fz:
+        fee_items.append(f"{_money(fz['write_off'])} written off over the last 12 months of claims.")
+        if fz["below_schedule"]:
+            lost = _money(fz["below_schedule_lost"])
+            fee_items.append(f"{len(fz['below_schedule'])} fees are below what a payer allows, about {lost} lost: "
+                             "raise them to at least the payer's schedule.")  # fmt: skip
+        else:
+            fee_items.append("No fee is below what a payer allows.")
+        if fz["mixed_fees"]:
+            fee_items.append(f"{len(fz['mixed_fees'])} codes were billed at more than one fee: check the fee schedule.")
+        for p in fz["low_payers"]:
+            fee_items.append(f"{escape(p['payer'])} allows {p['allowed_ratio']:.0%} of your fees on average "
+                             f"({_money(p['write_off'])} written off): worth renegotiating.")  # fmt: skip
+        if fz["top_write_off_codes"]:
+            top = ", ".join(f"{escape(c['code'])} ({_money(c['write_off'])})" for c in fz["top_write_off_codes"][:3])
+            fee_items.append(f"Most written off: {top}.")
+    fee_section = (
+        "<h2>Fee schedule</h2><ul>" + "".join(f"<li>{x}</li>" for x in fee_items) + "</ul>"
+        "<p class=note>From the office's own claims. Comparing fees with the local market needs paid fee data.</p>"
+        if fee_items
+        else ""
+    )
     rt = r.get("retention") or {}
     retention = (
         f"<h2>Patients likely to leave</h2><p>{rt['high_risk']:,} of {rt['active_patients']:,} active patients have "
@@ -172,6 +221,10 @@ Margin to the office after labor, lab and materials: {_money(r["margin_total"])}
 {year_end}
 
 {retention}
+
+{providers}
+
+{fee_section}
 
 {market}
 

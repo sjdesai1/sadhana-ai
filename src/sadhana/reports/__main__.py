@@ -54,6 +54,16 @@ def main() -> None:
                 f"  year-end: {ye['contacted']:,} reached for a covered cleaning, {ye['booked']:,} booked; "
                 f"{ye['notes']} notes for the dentist"
             )
+        for p in report.providers:
+            for n in p["notes"][:1]:
+                print(f"  provider {p['provider_id']}: {n}")
+        if report.fees:
+            fz = report.fees
+            low = ", ".join(f"{p['payer']} {p['allowed_ratio']:.0%}" for p in fz["low_payers"]) or "none"
+            print(
+                f"  fees: ${fz['write_off']:,.0f} written off in 12 months; {len(fz['below_schedule'])} fees below a "
+                f"payer's schedule; payers allowing under 55%: {low}"
+            )
         for line in report.market_insights[:2]:
             print(f"  market: {line}")
         if report.retention:
