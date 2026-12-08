@@ -15,10 +15,12 @@ dentist on the morning huddle sheet. It never sends anything to a patient.
 
 - The label: a cosmetic item on the chart (asked about whitening, straightening or veneers: the codes in
   `cosmetic_codes`, `configs/messaging.json`)
-- The features leave every cosmetic item out: age, payer type, secondary insurance, email on file, perio
+- The features leave every cosmetic item out: age, secondary insurance, email on file, perio
   maintenance, visit history (visits, kept, missed, tenure, days since the last visit), and diagnosed work that
   is not cosmetic (items, accepted, declined, smoothed acceptance share, elective items and how many accepted)
 - Never language, zip, neighborhood or sex (the scorecard counts protected inputs across every model)
+- No payer type either: for who hears about cosmetic options it stands in for income (Medicaid was the top input
+  before it came out), and options are never steered by income
 
 Interest is a trait rather than an event in time, so there is no past/future split. The opted-in patients are
 split five ways, each fifth scored by a model fit on the other four (cross-fitting), and the AUC and calibration

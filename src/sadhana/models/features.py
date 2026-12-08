@@ -349,8 +349,10 @@ def cosmetic_frame(data: dict[str, pd.DataFrame], today: date, cosmetic_codes: l
 COSMETIC_FEATURES = [
     "age", "has_secondary", "email", "perio_maintenance", "prior_visits", "prior_completed", "prior_miss_rate",
     "days_since_last_visit", "tenure_days", "plan_items", "accepted_items", "declined_items", "accept_share",
-    "elective_items", "elective_accepted", "payer_cash", "payer_medicaid",
+    "elective_items", "elective_accepted",
 ]  # fmt: skip
+# No payer type here: in the other models it is about how a visit gets paid, but for who hears about cosmetic options
+# it stands in for income, and options are never steered by income (same reason as zip and neighborhood)
 
 
 OPEN_STATUSES = ("proposed", "accepted")

@@ -67,7 +67,7 @@ def test_only_opted_in_adults_and_no_cosmetic_items_in_the_features() -> None:
     rows = F.cosmetic_frame(_tiny(), SIM_TODAY, COSMETIC)
     assert list(rows["patient_id"]) == ["A"]  # B did not opt in; C is a child
     assert rows.loc[0, "interested"] == 1 and rows.loc[0, "plan_items"] == 0  # whitening is the label, not a feature
-    assert not any(p in f for f in F.COSMETIC_FEATURES for p in ("language", "zip", "neighborhood", "sex"))
+    assert not any(p in f for f in F.COSMETIC_FEATURES for p in ("language", "zip", "neighborhood", "sex", "payer"))
 
 
 def test_too_few_opted_in_means_no_model() -> None:
