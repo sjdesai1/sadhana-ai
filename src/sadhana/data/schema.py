@@ -385,6 +385,18 @@ new_year_restart = Table(  # Dec-Feb: maxed out or put off diagnosed work, for w
     Column("open_value", MONEY),
 )
 
+booking_windows = Table(  # the first day insurance pays for a visit, when booking sooner would cost the patient
+    "booking_windows",
+    metadata,
+    _office(),
+    Column("patient_id", String(16), primary_key=True),
+    Column("plan_id", String(16), primary_key=True),  # empty for a cleaning
+    Column("code", String(8)),
+    Column("not_before", Date, nullable=False),
+    Column("reason", String(16)),  # frequency (the plan covers it again from) or new_year (next year's max)
+    Column("patient_saves", MONEY),  # cleaning: up to its full fee; new_year: what phasing saves across all items
+)
+
 waitlist = Table(  # patients who replied WAIT: they want an earlier time than the visit they have
     "waitlist",
     metadata,

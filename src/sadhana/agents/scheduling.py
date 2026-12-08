@@ -34,6 +34,7 @@ class Scheduler:
         self.cal = self.planner.cal
         self.g = gather(conn, today, today + timedelta(days=horizon_days))
         self.patients = self.g["patients"].set_index("patient_id")
+        self.planner.set_windows(self.g["windows"])  # nothing booked before the day insurance pays
         pending = conn.execute(
             text(
                 "SELECT kind, booking_id, patient_id, appt_id, date, start, minutes, provider_id FROM pending_bookings "
@@ -76,8 +77,11 @@ class Scheduler:
         return {"code": code, "minutes": self.planner._minutes(code), "column": self.planner._column(code),
                 "allowed": self.planner.eligible.get(code, set())}  # fmt: skip
 
-    def openings(self, patient_id: str, visit: Row, n: int, earliest: date) -> list[Row]:
-        """The patient's next `n` openings for this visit, preferred time first."""
+    def openings(self, patient_id: str, visit: Row, n: int, earliest: date, plan_id: str = "") -> list[Row]:
+        """The patient's next `n` openings for this visit, preferred time first, from the day insurance pays."""
+        w = self.planner.windows.get((patient_id, plan_id or ""))
+        if w is not None and w > earliest:
+            earliest = w
         pref = self.patients.loc[patient_id, "preferred_time"] if patient_id in self.patients.index else "any"
         out, held = [], []
         for _ in range(n * 4):  # different times, not the same time with another provider

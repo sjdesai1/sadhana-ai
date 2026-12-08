@@ -1,0 +1,15 @@
+{
+  "note": "Insurance-aware booking: no offer or text booking before the day insurance pays for the visit. Cleanings wait for the plan's frequency limit; in the phase months, non-urgent work that would run past this year's max waits for January when that saves the patient at least min_savings",
+  "enabled": true,
+  "phase_months": [
+    10,
+    11,
+    12
+  ],
+  "min_savings": 50,
+  "cleaning_codes": [
+    "D1110",
+    "D1120",
+    "D4910"
+  ]
+}

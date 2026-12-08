@@ -16,7 +16,7 @@ from sadhana.data.schema import at_risk_visits, overbook_suggestions, slot_plan
 from sadhana.economics import observed
 from sadhana.economics.engine import inputs_for
 from sadhana.models import features
-from sadhana.optimizer import family, new_year, same_day, year_end
+from sadhana.optimizer import family, insurance, new_year, same_day, year_end
 from sadhana.optimizer.plan import AtRisk, Fill, Overbook, Planner, as_rows
 
 
@@ -35,6 +35,7 @@ class PlanResult:
     lift_source: dict[str, str] = field(default_factory=dict)
     year_end: dict[str, Any] = field(default_factory=dict)  # Oct-Dec: covered checkups, dentist notes, cosmetic
     new_year: dict[str, Any] = field(default_factory=dict)  # Dec-Feb: maxed out or put off, for new benefits
+    insurance_waits: dict[str, Any] = field(default_factory=dict)  # visits held until insurance pays
 
     @property
     def expected_value(self) -> float:
@@ -63,6 +64,7 @@ class PlanResult:
             "new_year": self.new_year,
             "family_offers": sum(f.reason.startswith("family:") for f in self.fills),
             "same_day_offers": sum(f.reason.startswith("same_day:") for f in self.fills),
+            "insurance_waits": self.insurance_waits,
         }
 
 
@@ -131,6 +133,7 @@ def gather(conn: Connection, today: date, end: date) -> dict[str, Any]:
         "recall": _scores(conn, "recall_self_book"),
         "accept": _scores(conn, "treatment_accept"),
         "missed": dict(_scores(conn, "missed_visit")[["entity_id", "score"]].itertuples(index=False)),
+        "windows": insurance.load(conn),
     }
 
 
@@ -144,6 +147,9 @@ def plan_office(engine: Engine, office_id: str, today: date) -> PlanResult:
         rates = observed.learn(conn, inputs_for(office, settings.configs_dir), today,
                                observed.load_settings(settings.configs_dir))  # fmt: skip
         observed.save(conn, office_id, rates)
+        # the first day insurance pays, for visits that should wait (cleaning frequency, next year's max)
+        windows = insurance.build(conn, office, today, settings.configs_dir)
+        insurance.save(conn, office_id, windows)
     planner = Planner(office, settings.configs_dir, today, rates.allowed)
     measured = lift.latest(engine, office_id, planner.cfg["min_holdout_for_lift"])
     planner.cfg["outreach_lift"] = {**planner.cfg["outreach_lift"], **measured}
@@ -151,6 +157,7 @@ def plan_office(engine: Engine, office_id: str, today: date) -> PlanResult:
     end = today + timedelta(days=planner.cfg["horizon_days"])
     with office_session(engine, office_id) as conn:
         g = gather(conn, today, end)
+    planner.set_windows(g["windows"])
     booked, missed = g["booked"], g["missed"]
     cands = planner.candidates(g["patients"], g["recall"], g["plan"], g["accept"], g["miss"], g["future"])
     blocks = planner.blocks(booked)
@@ -176,6 +183,13 @@ def plan_office(engine: Engine, office_id: str, today: date) -> PlanResult:
         office_id, today, len(blocks), sum(b["minutes"] for b in blocks) / 60, fills, risky,
         extra, first_come, sorted(rates.flagged()), dict(planner.cfg["outreach_lift"]), planner.lift_source,
     )  # fmt: skip
+    moved = [w for w in windows if w["reason"] == "new_year"]
+    result.insurance_waits = {
+        "cleanings_waiting_for_coverage": sum(w["reason"] == "frequency" for w in windows),
+        "items_moved_to_january": len(moved),
+        "patients_saving_by_january": len({w["patient_id"] for w in moved}),
+        "patient_savings": round(sum({w["patient_id"]: float(w["patient_saves"]) for w in moved}.values()), 2),
+    }
 
     with office_session(engine, office_id) as conn:
         conn.execute(text("DELETE FROM slot_plan"))

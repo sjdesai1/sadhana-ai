@@ -65,6 +65,8 @@ def offer(
             continue
         if code and slot["provider_id"] not in sched.planner.eligible.get(code, {slot["provider_id"]}):
             continue  # scope of practice
+        if not sched.planner.allowed(pid, "", slot_date, code or ""):
+            continue  # moving earlier would land before the day insurance pays
         contact, d = policy.decide(pid, "slot_offer", day, code or "")
         if d.status != "messaged":
             continue

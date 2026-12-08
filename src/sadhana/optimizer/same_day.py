@@ -79,6 +79,8 @@ def offers(
         for it in mine.itertuples():
             if it.code in NEEDS_FIRST and (it.patient_id, it.tooth) in waits_for:
                 continue
+            if not planner.allowed(it.patient_id, it.plan_id, v.date):
+                continue  # better next year: this year's max is used up and January's covers it
             column = planner._column(it.code)
             # the visit's own provider first (often the same doctor), then anyone else who can do it that day
             who = sorted(p for p in planner.eligible.get(it.code, set()) if p in planner.cal.providers(v.date, column))

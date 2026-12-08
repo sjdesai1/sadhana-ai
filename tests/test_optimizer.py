@@ -134,6 +134,9 @@ def test_plan_beats_a_first_come_first_served_desk(engine, plans) -> None:
         from sadhana.models import features
 
         data = features.load(conn)
+        from sadhana.optimizer import insurance
+
+        planner.set_windows(insurance.load(conn))  # the desk waits for insurance too: a like-for-like comparison
         cands = planner.candidates(
             data["patients"], R._scores(conn, "recall_self_book"), data["plan"],
             R._scores(conn, "treatment_accept"), {}, future,

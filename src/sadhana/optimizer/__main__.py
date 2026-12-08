@@ -44,6 +44,13 @@ def main() -> None:
             f"  overbook: {s['overbook']} slots worth doubling up, expected net ${s['overbook_net']:,.0f}\n"
             f"  outreach lift used: {lifts}"
         )
+        iw = s["insurance_waits"]
+        if iw:
+            print(
+                f"  insurance: {iw['cleanings_waiting_for_coverage']:,} cleanings held until the plan covers them; "
+                f"{iw['items_moved_to_january']:,} items wait for January's max ({iw['patients_saving_by_january']:,} "
+                f"patients save about ${iw['patient_savings']:,.0f})"
+            )
         ny = s["new_year"]
         if ny.get("active"):
             print(
