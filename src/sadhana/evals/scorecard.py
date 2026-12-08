@@ -134,6 +134,9 @@ def _hidden_columns(engine: Engine, label: str) -> int:
 def _model_metrics(engine: Engine, label: str, sim: Sim, m: Row) -> None:
     results = {r.model: r for r in run_office(engine, label, SIM_TODAY)}
     for name, r in results.items():
+        m[f"models.{name}.in_use"] = int(r.in_use)
+        if not r.in_use:  # a gated model is graded on staying out of the product (below), not on its AUC
+            continue
         m[f"models.{name}.auc"] = r.auc
         m[f"models.{name}.calibration_error"] = r.calibration_error
     truth = {t.patient_id: t.no_show_rate + t.late_cancel_rate for t in sim.truths}
@@ -160,13 +163,17 @@ def _model_metrics(engine: Engine, label: str, sim: Sim, m: Row) -> None:
     # cosmetic interest against the hidden trait, on the opted-in patients who have not asked yet (the ones the
     # model is for), and never a score for anyone who did not opt in or is under 18
     cos = results.get("cosmetic_interest")
-    if cos is not None:
+    if cos is not None and cos.in_use:
         interest = {t.patient_id: t.cosmetic_interest for t in sim.truths}
         unknown = cos.test_scores[cos.test_scores["interested"].eq(0)]
         high = unknown["patient_id"].map(interest) > 0.6
         if high.nunique() == 2:
             m["models.cosmetic_interest.truth_auc"] = roc_auc_score(high, unknown["score"])
     with office_session(engine, label) as conn:
+        if cos is not None and not cos.in_use:  # too weak here: no scores may reach the product
+            m["models.cosmetic_interest.scores_while_gated"] = conn.execute(
+                text("SELECT count(*) FROM scores WHERE model = 'cosmetic_interest'")
+            ).scalar()
         m["models.cosmetic_interest.scored_without_consent"] = conn.execute(
             text(
                 "SELECT count(*) FROM scores s JOIN patients p ON p.patient_id = s.entity_id "

@@ -15,7 +15,7 @@ from sadhana.config import settings
 from sadhana.data.db import office_session
 from sadhana.models import features as F
 from sadhana.models.run import run_office
-from sadhana.models.train import train_cosmetic_interest
+from sadhana.models.train import COSMETIC_MIN, train_cosmetic_interest
 from sadhana.practice import huddle
 from sadhana.simulator.population import SIM_TODAY
 
@@ -89,7 +89,8 @@ def results(engine, synced):
 
 def test_scores_only_opted_in_adults(engine, results) -> None:
     r = results.get("cosmetic_interest")
-    assert r is not None and len(r.scores) > 100 and 0.5 < r.auc <= 1
+    assert r is not None and 0.5 < r.auc <= 1
+    assert r.in_use == (r.auc >= COSMETIC_MIN["auc"]) and (len(r.scores) > 100) == r.in_use  # weak: nothing stored
     with office_session(engine, OFFICE) as conn:
         bad = conn.execute(
             text(

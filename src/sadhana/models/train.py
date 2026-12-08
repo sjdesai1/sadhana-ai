@@ -99,6 +99,7 @@ class ModelResult:
     top_features: list[tuple[str, float]]
     scores: pd.DataFrame = field(repr=False)  # entity_id, patient_id, score
     test_scores: pd.DataFrame = field(default_factory=pd.DataFrame, repr=False)  # held-out rows, for grading
+    in_use: bool = True  # False: trained and graded, but too weak at this office to put in front of anyone
 
     def metrics(self) -> dict:
         return {
@@ -110,6 +111,7 @@ class ModelResult:
             "log_loss": round(self.log_loss, 4),
             "calibration_error": round(self.calibration_error, 4),
             "top_features": [[n, round(v, 4)] for n, v in self.top_features],
+            "in_use": self.in_use,
         }
 
 
@@ -266,7 +268,10 @@ def train_churn(data: dict[str, pd.DataFrame], today: date, ctx: dict | None = N
 COSMETIC_PARAMS = {**{k: v for k, v in PARAMS.items() if k != "early_stopping_rounds"},
                    "n_estimators": 250, "learning_rate": 0.05, "max_depth": 3, "min_child_weight": 10,
                    "reg_lambda": 5.0}  # fmt: skip
-COSMETIC_MIN = {"rows": 60, "each_class": 10}
+# Used only where it clearly beats a coin flip at this office (out of fold); below that its flags would be noise in
+# front of the dentist. Found by the scorecard: an office with few opted-in patients got a weak model that still
+# flagged visits. The fix is this gate, not a lower bar on the scorecard
+COSMETIC_MIN = {"rows": 60, "each_class": 10, "auc": 0.6}
 
 
 def train_cosmetic_interest(data: dict[str, pd.DataFrame], today: date, ctx: dict | None = None) -> ModelResult | None:
@@ -295,9 +300,13 @@ def train_cosmetic_interest(data: dict[str, pd.DataFrame], today: date, ctx: dic
     scores = pd.DataFrame(
         {"entity_id": rows["patient_id"].to_numpy(), "patient_id": rows["patient_id"].to_numpy(), "score": oof}
     )
+    auc = float(roc_auc_score(y, oof))
+    in_use = auc >= COSMETIC_MIN["auc"]
+    if not in_use:
+        scores = scores.iloc[0:0]
     return ModelResult(
-        "cosmetic_interest", VERSION, len(rows), len(rows), float(y.mean()), float(roc_auc_score(y, oof)),
+        "cosmetic_interest", VERSION, len(rows), len(rows), float(y.mean()), auc,
         float(brier_score_loss(y, oof)), float(log_loss(y, oof, labels=[0, 1])), float(np.mean(np.abs(obs - pred))),
         sorted(((k, v / total) for k, v in gain.items()), key=lambda kv: -kv[1])[:8], scores,
-        test_scores=rows[["patient_id", "interested"]].assign(score=oof),
+        test_scores=rows[["patient_id", "interested"]].assign(score=oof), in_use=in_use,
     )  # fmt: skip

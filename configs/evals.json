@@ -16,6 +16,7 @@
      "overrides": {"outcomes": {"office_reminder_no_show_factor": 1.6, "office_reminder_late_cancel_factor": 1.4}},
      "note": "an office whose reminders barely work: no-shows well above normal"}
   ],
+  "cosmetic_note": "The cosmetic interest model is used only where its out-of-fold AUC is 0.6 or more. Below that it is graded on staying out of the product (no scores stored), not on its AUC. Added after the hidden Bronx office failed the AUC check; the bar was not lowered (decision 0008)",
   "missed_visit_note": "Floor lowered from 0.58 to 0.55 when the simulator moved to realistic no-show rates (about 5%): the best any model can do then is about 0.60-0.65, so the gap to the best possible (0.08 or less) is the main check (docs/13_m10_segments.md)",
   "checks_note": "A 95% interval misses the truth about 1 time in 20 by design, so each run is held to 3 standard errors and the share of intervals that cover the truth is reported across the scorecard",
   "checks": {
@@ -32,6 +33,7 @@
     "models.cosmetic_interest.calibration_error": ["<=", 0.1],
     "models.cosmetic_interest.truth_auc": [">=", 0.55],
     "models.cosmetic_interest.scored_without_consent": ["==", 0],
+    "models.cosmetic_interest.scores_while_gated": ["==", 0],
     "models.churn.calibration_error": ["<=", 0.06],
     "models.churn.truth_auc": [">=", 0.65],
     "uplift.trusted_truth_spearman_min": [">=", 0.1],

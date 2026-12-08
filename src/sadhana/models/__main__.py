@@ -38,6 +38,8 @@ def main() -> None:
                 f"scored {len(r.scores):,}"
             )
             print("    top features: " + ", ".join(n for n, _ in m["top_features"][:5]))
+            if not r.in_use:
+                print("    not used at this office: too weak to put in front of anyone")
 
 
 if __name__ == "__main__":
