@@ -71,7 +71,9 @@ def test_plan_never_double_books_a_provider_or_a_patient(engine, plans) -> None:
         planned = df[df["source"] == "plan"]
         assert planned["patient_id"].is_unique
         booked = set(df.loc[df["source"] == "booked", "patient_id"])
-        assert not set(planned["patient_id"]) & booked  # people already on the books are not offered more
+        # people already on the books are not offered more, except same-day time next to their own visit
+        same_day = {f.patient_id for f in result.fills if f.reason.startswith("same_day:")}
+        assert not (set(planned["patient_id"]) - same_day) & booked
 
 
 def test_plan_stays_inside_hours_horizon_and_lead_time(plans) -> None:

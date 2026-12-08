@@ -40,6 +40,12 @@ TEMPLATES: dict[str, dict[str, str]] = {
         "en": " It's right next to the visit already booked that day, so you can come in together.",
         "es": " Es justo antes o después de la cita que ya tienen ese día, para que vengan juntos.",
     },
+    "same_day_note": {
+        "en": " It's next to your visit already booked that day, so the care your dentist recommended can be done in "
+        "the same trip.",
+        "es": " Es justo antes o después de su cita de ese día, para hacer el tratamiento que su dentista le recomendó "
+        "en la misma visita.",
+    },
     "new_benefits_note": {
         "en": " Your insurance benefits for the new year have started.",
         "es": " Sus beneficios de seguro del nuevo año ya comenzaron.",
@@ -149,6 +155,8 @@ def render(key: str, language: str | None, channel: str = "sms", **fields: Any) 
         body += TEMPLATES["benefits_note"][code]
     if fields.get("family") and key == "slot_offer":
         body += TEMPLATES["family_note"][code]
+    if fields.get("same_day") and key == "slot_offer":
+        body += TEMPLATES["same_day_note"][code]
     if fields.get("wait") and key == "booked":
         body += TEMPLATES["wait_offer"][code]
     if fields.get("new_benefits") and key == "treatment":
