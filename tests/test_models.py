@@ -75,7 +75,7 @@ def test_scores_cover_what_is_open_today(engine, solo_models) -> None:
         runs = conn.execute(
             text("SELECT count(DISTINCT model) FROM sadhana_meta.model_runs WHERE office_id = 'solo_manhattan'")
         ).scalar()
-    assert runs == 4
+    assert runs == len(solo_models) >= 4  # cosmetic interest runs only where enough patients opted in
 
 
 def test_history_features_only_look_backward(engine, synced) -> None:

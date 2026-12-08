@@ -308,6 +308,53 @@ def with_payer_dummies(rows: pd.DataFrame) -> pd.DataFrame:
     return rows
 
 
+def cosmetic_frame(data: dict[str, pd.DataFrame], today: date, cosmetic_codes: list[str]) -> pd.DataFrame:
+    """One row per adult who opted in to hear about cosmetic options and has a completed visit, as of today.
+    `interested` = a cosmetic item on their chart (asked about whitening, straightening or veneers). Features leave
+    every cosmetic item out, so the model learns who is likely interested before they ask. Patients who did not opt
+    in are never scored or used for training."""
+    t = pd.Timestamp(today)
+    pats = data["patients"]
+    static = _patient_static(pats[pats["marketing_consent"].fillna(False).astype(bool)])
+    static["age"] = (t - static["birth_date"]).dt.days / 365.25
+    appts = data["appointments"]
+    seen = set(appts[appts["status"].eq("completed") & (appts["date"] < t)]["patient_id"])
+    rows = static[(static["age"] >= 18) & static["patient_id"].isin(seen)].reset_index(drop=True)
+    if rows.empty:
+        return rows
+    rows["at"] = t
+    plan = data["plan"][data["plan"]["diagnosed_on"] < t]
+    cosmetic = plan["code"].isin(cosmetic_codes)
+    rows["interested"] = rows["patient_id"].isin(set(plan[cosmetic]["patient_id"])).astype(int)
+    other = plan[~cosmetic]
+    decided = other[other["status"].isin(("accepted", "scheduled", "completed", "declined"))]
+    took = decided[~decided["status"].eq("declined")]
+    elective = other[other["priority"].eq("elective")]
+
+    def count(df: pd.DataFrame) -> pd.Series:
+        return rows["patient_id"].map(df.groupby("patient_id").size()).fillna(0)
+
+    rows["plan_items"] = count(other)
+    rows["accepted_items"] = count(took)
+    rows["declined_items"] = count(decided[decided["status"].eq("declined")])
+    rows["accept_share"] = (rows["accepted_items"] + 1) / (count(decided) + 2)  # smoothed, like the miss rate
+    rows["elective_items"] = count(elective)
+    rows["elective_accepted"] = count(elective[elective["status"].isin(("accepted", "scheduled", "completed"))])
+    rows = pd.concat([rows, _history(appts, rows, "at")], axis=1)
+    rows["days_since_last_visit"] = rows["days_since_last_visit"].fillna(3650).clip(upper=3650)
+    rows["tenure_days"] = rows["tenure_days"].fillna(0)
+    return with_payer_dummies(rows)
+
+
+COSMETIC_FEATURES = [
+    "age", "has_secondary", "email", "perio_maintenance", "prior_visits", "prior_completed", "prior_miss_rate",
+    "days_since_last_visit", "tenure_days", "plan_items", "accepted_items", "declined_items", "accept_share",
+    "elective_items", "elective_accepted",
+]  # fmt: skip
+# No payer type here: in the other models it is about how a visit gets paid, but for who hears about cosmetic options
+# it stands in for income, and options are never steered by income (same reason as zip and neighborhood)
+
+
 OPEN_STATUSES = ("proposed", "accepted")
 BOOK_WITHIN_DAYS = 90
 
