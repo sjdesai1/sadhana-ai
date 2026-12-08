@@ -9,6 +9,8 @@ Flags per booked visit (for the desk and the clinical team, never sent to patien
 - Treatment to discuss: diagnosed work not yet booked, for the dentist (codes and value, never in a text)
 - Likely to leave: the churn score is high, so book their next visit before they go
 - Family due: others in the household are due for a cleaning with nothing booked
+- Same-day treatment: open time that day next to this visit (found live from the schedule as it stands) for the
+  patient's diagnosed work, to offer at check-in
 - Cosmetic interest: an adult who opted in to hear about cosmetic options, ranked in the office's top fifth by the
   cosmetic interest model, with nothing cosmetic on their chart yet. For the dentist to mention if it fits; never
   a message to the patient
@@ -134,6 +136,8 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
             {"c": cosmetic_codes(configs_dir), "p": pids},
         )
     }
+    # same-day treatment: open time on this day next to the visit, for the patient's diagnosed work, found live
+    held = {f.patient_id: {"start": f.start, "code": f.code} for f in same_day_options(conn, office, day, configs_dir)}
     due_now = _due_set(conn, day, cfg, pids)
     out_visits = []
     for v in visits:
@@ -180,6 +184,9 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
         ):
             flags.append({"kind": "cosmetic", "text": "opted in to hear about cosmetic options and likely interested: "
                           "the dentist may mention them if it fits"})  # fmt: skip
+        if pid in held:
+            flags.append({"kind": "same_day", "text": f"open at {held[pid]['start']} next to this visit for "
+                          f"diagnosed work ({held[pid]['code']}): offer it at check-in"})  # fmt: skip
         out_visits.append({**v, "flags": flags})
 
     produced = sum(fees.get(c, 0.0) for v in visits for c in v["codes"].split())
@@ -201,10 +208,34 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
         "miss_cut": round(miss_cut, 4),
         "counts": {
             k: sum(any(f["kind"] == k for f in v["flags"]) for v in out_visits)
-            for k in ("at_risk", "balance", "insurance", "treatment", "likely_to_leave", "family", "cosmetic")
+            for k in (
+                "at_risk",
+                "balance",
+                "insurance",
+                "treatment",
+                "likely_to_leave",
+                "family",
+                "cosmetic",
+                "same_day",
+            )
         },  # fmt: skip
         "left_unbooked": left_unbooked(conn, day, fees, cfg),
     }
+
+
+def same_day_options(conn: Connection, office: Row, day: date, configs_dir: Path) -> list:
+    """The same-day offers the plan would make on this day, from the schedule as it stands now."""
+    from sadhana.optimizer import same_day
+    from sadhana.optimizer.plan import Planner
+    from sadhana.optimizer.run import gather
+
+    cfg = same_day.load_settings(configs_dir)
+    if not cfg["enabled"]:
+        return []
+    g = gather(conn, day - timedelta(days=1), day)
+    planner = Planner(office, configs_dir, day)
+    blocks = same_day.day_blocks(planner, g["booked"], day)
+    return same_day.offers(planner, g["booked"], blocks, g["plan"], g["accept"], g["patients"], g["miss"], cfg)
 
 
 def cosmetic_codes(configs_dir: Path) -> list[str]:

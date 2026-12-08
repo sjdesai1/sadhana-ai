@@ -241,6 +241,8 @@ class OutreachAgent:
                 anchor = reason.split()[0].removeprefix("family:")
                 guardian = (self.patients.get(anchor) or {}).get("guardian_id")
                 fields["family"] = t.contact_id in {anchor, guardian}
+            # same-day time goes to the patient (or a child's guardian) whose visit it is next to
+            fields["same_day"] = reason.startswith("same_day:")
         if t.purpose == "confirm":
             r = self.at_risk[self.at_risk["appt_id"] == t.ref_id].iloc[0]
             fields["day"], fields["time"] = _friendly(r["date"], str(r["start"]), lang)

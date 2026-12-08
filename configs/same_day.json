@@ -1,0 +1,12 @@
+{
+  "note": "Same-day treatment: open time next to a patient's booked visit, for their most valuable diagnosed item (urgent or needed; never elective or cosmetic). Placed before the rest of the plan",
+  "enabled": true,
+  "priorities": [
+    "urgent",
+    "needed"
+  ],
+  "max_wait_minutes": 20,
+  "lift": 0.25,
+  "lift_note": "Assumed extra chance a patient says yes when the time is next to a visit already booked, on top of the item's acceptance score; replaced by measured slot-offer results as they come in",
+  "p_accept_default": 0.3
+}

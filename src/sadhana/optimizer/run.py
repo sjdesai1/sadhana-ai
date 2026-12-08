@@ -16,7 +16,7 @@ from sadhana.data.schema import at_risk_visits, overbook_suggestions, slot_plan
 from sadhana.economics import observed
 from sadhana.economics.engine import inputs_for
 from sadhana.models import features
-from sadhana.optimizer import family, new_year, year_end
+from sadhana.optimizer import family, new_year, same_day, year_end
 from sadhana.optimizer.plan import AtRisk, Fill, Overbook, Planner, as_rows
 
 
@@ -62,6 +62,7 @@ class PlanResult:
             "year_end": self.year_end,
             "new_year": self.new_year,
             "family_offers": sum(f.reason.startswith("family:") for f in self.fills),
+            "same_day_offers": sum(f.reason.startswith("same_day:") for f in self.fills),
         }
 
 
@@ -160,9 +161,14 @@ def plan_office(engine: Engine, office_id: str, today: date) -> PlanResult:
         with office_session(engine, office_id) as conn:
             last = dict(conn.execute(text("SELECT patient_id, last_cleaning FROM patient_status")).tuples().all())
         together = family.offers(planner, booked, blocks, [], g["patients"], last, g["future"], g["miss"], fam)
-    taken = {f.patient_id for f in together}
     rest = family.carve(blocks, together, planner.cal.turnover) if together else blocks
-    fills = together + planner.assign(rest, [c for c in cands if c["patient_id"] not in taken])
+    sd = same_day.load_settings(settings.configs_dir)
+    here: list = []
+    if sd["enabled"]:  # patients already coming in, with diagnosed work open: time next to their visit, placed first
+        here = same_day.offers(planner, booked, rest, g["plan"], g["accept"], g["patients"], g["miss"], sd)
+        rest = family.carve(rest, here, planner.cal.turnover) if here else rest
+    taken = {f.patient_id for f in together + here}
+    fills = together + here + planner.assign(rest, [c for c in cands if c["patient_id"] not in taken])
     used = {f.patient_id for f in fills}
     risky = planner.at_risk(booked, missed, cands, used)
     extra = planner.overbook(booked, missed, cands, used | {a.backup_patient_id for a in risky})

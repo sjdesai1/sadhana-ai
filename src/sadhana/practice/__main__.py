@@ -43,7 +43,7 @@ def main() -> None:
               f"${h['production_scheduled']:,.0f} scheduled{usual}")  # fmt: skip
         print(f"  at risk {c['at_risk']}, balances {c['balance']}, insurance {c['insurance']}, treatment "
               f"{c['treatment']}, likely to leave {c['likely_to_leave']}, family due {c['family']}, "
-              f"cosmetic {c['cosmetic']}")  # fmt: skip
+              f"cosmetic {c['cosmetic']}, same-day {c['same_day']}")  # fmt: skip
         print(f"  left last day without a next visit: {len(h['left_unbooked'])}")
         print(f"  sheet: {out}")
 
