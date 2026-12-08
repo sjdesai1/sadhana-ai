@@ -4,6 +4,8 @@
 - recall_self_book: chance an overdue patient books a cleaning on their own within 60 days, with nothing more
   than the office's usual reminders. Low scores are the patients outreach should go to first
 - treatment_accept: chance a diagnosed item gets booked within 90 days under the office's usual follow-up
+- churn: chance an active patient has no visit in the next 12 months
+- cosmetic_interest: chance an adult who opted in to cosmetic information is interested (cross-fitted, below)
 
 Each model is XGBoost on point-in-time features, tested on the most recent months it never saw (train on the
 past, early-stop on the next stretch, test on the latest), then used to score what is open today.
@@ -19,6 +21,7 @@ import pandas as pd
 from sklearn.calibration import calibration_curve
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss, log_loss, roc_auc_score
+from sklearn.model_selection import StratifiedKFold
 from xgboost import XGBClassifier
 
 from sadhana.benefits.rules import add_months
@@ -257,3 +260,44 @@ def train_churn(data: dict[str, pd.DataFrame], today: date, ctx: dict | None = N
         {"entity_id": now["patient_id"].to_numpy(), "patient_id": now["patient_id"].to_numpy(), "score": model(now)}
     )
     return result
+
+
+# a small, steady model for a small population: no early stopping (there is no later stretch to stop on)
+COSMETIC_PARAMS = {**{k: v for k, v in PARAMS.items() if k != "early_stopping_rounds"},
+                   "n_estimators": 250, "learning_rate": 0.05, "max_depth": 3, "min_child_weight": 10,
+                   "reg_lambda": 5.0}  # fmt: skip
+COSMETIC_MIN = {"rows": 60, "each_class": 10}
+
+
+def train_cosmetic_interest(data: dict[str, pd.DataFrame], today: date, ctx: dict | None = None) -> ModelResult | None:
+    """Chance an adult who opted in to hear about cosmetic options is interested, learned from who has asked
+    (a cosmetic item on their chart). Interest is a trait, not an event in time, so instead of a past/future split
+    the opted-in patients are split five ways: each fifth is scored by a model fit on the other four, and the test
+    numbers are on those out-of-fold scores. For the dentist only: these scores never trigger a message.
+    None when too few patients have opted in to learn anything."""
+    codes = (ctx or {}).get("cosmetic_codes") or ["D9972", "D8090", "D2962"]
+    rows = F.cosmetic_frame(data, today, codes)
+    if len(rows) < COSMETIC_MIN["rows"]:
+        return None
+    y = rows["interested"].to_numpy()
+    if min(int(y.sum()), int(len(y) - y.sum())) < COSMETIC_MIN["each_class"]:
+        return None
+    x = rows[F.COSMETIC_FEATURES]
+    oof, gain = np.zeros(len(rows)), {}
+    for fit, held in StratifiedKFold(5, shuffle=True, random_state=42).split(x, y):
+        clf = XGBClassifier(**COSMETIC_PARAMS)
+        clf.fit(x.iloc[fit], y[fit], verbose=False)
+        oof[held] = clf.predict_proba(x.iloc[held])[:, 1]
+        for k, v in clf.get_booster().get_score(importance_type="gain").items():
+            gain[k] = gain.get(k, 0.0) + v
+    obs, pred = calibration_curve(y, oof, n_bins=10, strategy="quantile")
+    total = sum(gain.values()) or 1.0
+    scores = pd.DataFrame(
+        {"entity_id": rows["patient_id"].to_numpy(), "patient_id": rows["patient_id"].to_numpy(), "score": oof}
+    )
+    return ModelResult(
+        "cosmetic_interest", VERSION, len(rows), len(rows), float(y.mean()), float(roc_auc_score(y, oof)),
+        float(brier_score_loss(y, oof)), float(log_loss(y, oof, labels=[0, 1])), float(np.mean(np.abs(obs - pred))),
+        sorted(((k, v / total) for k, v in gain.items()), key=lambda kv: -kv[1])[:8], scores,
+        test_scores=rows[["patient_id", "interested"]].assign(score=oof),
+    )  # fmt: skip

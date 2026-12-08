@@ -6,7 +6,8 @@
    - data: no hidden truth reached the product's tables
    - models: AUC and calibration on months they never saw; the missed-visit model against the best any model
      could do (ranking by each patient's hidden miss rate); recall scores against who has really lapsed;
-     no protected inputs (language, zip, neighborhood, sex)
+     cosmetic interest against the hidden trait, and only opted-in adults scored; no protected inputs (language,
+     zip, neighborhood, sex)
    - optimizer: the plan against a first-come desk; nobody double-booked
    - outreach: the measured lift's interval covers the true lift; no message after a STOP, without consent, over
      the caps or to the holdout group; the opt-out rate
@@ -156,7 +157,26 @@ def _model_metrics(engine: Engine, label: str, sim: Sim, m: Row) -> None:
         left = when <= snap + pd.Timedelta(days=365)  # gone within the year, or already gone and the office never heard
         if left.nunique() == 2:
             m["models.churn.truth_auc"] = roc_auc_score(left, ts["score"])
-    feats = F.MISSED_FEATURES + F.RECALL_FEATURES + F.TREATMENT_FEATURES + F.CHURN_FEATURES + F.UPLIFT_FEATURES
+    # cosmetic interest against the hidden trait, on the opted-in patients who have not asked yet (the ones the
+    # model is for), and never a score for anyone who did not opt in or is under 18
+    cos = results.get("cosmetic_interest")
+    if cos is not None:
+        interest = {t.patient_id: t.cosmetic_interest for t in sim.truths}
+        unknown = cos.test_scores[cos.test_scores["interested"].eq(0)]
+        high = unknown["patient_id"].map(interest) > 0.6
+        if high.nunique() == 2:
+            m["models.cosmetic_interest.truth_auc"] = roc_auc_score(high, unknown["score"])
+    with office_session(engine, label) as conn:
+        m["models.cosmetic_interest.scored_without_consent"] = conn.execute(
+            text(
+                "SELECT count(*) FROM scores s JOIN patients p ON p.patient_id = s.entity_id "
+                "WHERE s.model = 'cosmetic_interest' AND (NOT coalesce(p.marketing_consent, false) "
+                "OR p.birth_date > :adult)"
+            ),
+            {"adult": SIM_TODAY.replace(year=SIM_TODAY.year - 18)},
+        ).scalar()
+    feats = (F.MISSED_FEATURES + F.RECALL_FEATURES + F.TREATMENT_FEATURES + F.CHURN_FEATURES + F.UPLIFT_FEATURES
+             + F.COSMETIC_FEATURES)  # fmt: skip
     m["models.protected_inputs"] = sum(1 for f in feats if any(p in f for p in PROTECTED))
 
 

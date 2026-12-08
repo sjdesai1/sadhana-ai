@@ -9,6 +9,9 @@ Flags per booked visit (for the desk and the clinical team, never sent to patien
 - Treatment to discuss: diagnosed work not yet booked, for the dentist (codes and value, never in a text)
 - Likely to leave: the churn score is high, so book their next visit before they go
 - Family due: others in the household are due for a cleaning with nothing booked
+- Cosmetic interest: an adult who opted in to hear about cosmetic options, ranked in the office's top fifth by the
+  cosmetic interest model, with nothing cosmetic on their chart yet. For the dentist to mention if it fits; never
+  a message to the patient
 
 Then the day's scheduled production against the office's usual day, and yesterday's patients who left without a
 next visit (due for their next cleaning, or with diagnosed work open) for the desk to call.
@@ -69,7 +72,9 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
     people = {
         r["patient_id"]: r
         for r in _rows(
-            conn, "SELECT patient_id, household_id, payer FROM patients WHERE patient_id = ANY(:p)", {"p": pids}
+            conn,
+            "SELECT patient_id, household_id, payer, marketing_consent FROM patients WHERE patient_id = ANY(:p)",
+            {"p": pids},
         )
     }
     guarantor = {
@@ -113,6 +118,22 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
         ):
             due_family[r["household_id"]] = int(r["n"])
 
+    # cosmetic interest: opted-in adults the model ranks in the office's top share, with nothing cosmetic on their
+    # chart yet. A note for the dentist to mention options if it fits; never a message to the patient
+    cosmetic = {
+        r["entity_id"]: float(r["score"])
+        for r in _rows(conn, "SELECT entity_id, score FROM scores WHERE model = 'cosmetic_interest'")
+    }
+    ranked = sorted(cosmetic.values(), reverse=True)
+    cosmetic_cut = ranked[max(0, int(len(ranked) * cfg["cosmetic_top_share"]) - 1)] if ranked else None
+    asked = {
+        r["patient_id"]
+        for r in _rows(
+            conn,
+            "SELECT DISTINCT patient_id FROM treatment_plan WHERE code = ANY(:c) AND patient_id = ANY(:p)",
+            {"c": cosmetic_codes(configs_dir), "p": pids},
+        )
+    }
     due_now = _due_set(conn, day, cfg, pids)
     out_visits = []
     for v in visits:
@@ -151,6 +172,14 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
         if others > 0:
             flags.append({"kind": "family", "text": f"{others} other{'s' if others > 1 else ''} in the household due "
                           "for a cleaning: offer times together"})  # fmt: skip
+        if (
+            cosmetic_cut is not None
+            and cosmetic.get(pid, -1.0) >= cosmetic_cut
+            and pid not in asked
+            and (people.get(pid) or {}).get("marketing_consent")
+        ):
+            flags.append({"kind": "cosmetic", "text": "opted in to hear about cosmetic options and likely interested: "
+                          "the dentist may mention them if it fits"})  # fmt: skip
         out_visits.append({**v, "flags": flags})
 
     produced = sum(fees.get(c, 0.0) for v in visits for c in v["codes"].split())
@@ -172,10 +201,14 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
         "miss_cut": round(miss_cut, 4),
         "counts": {
             k: sum(any(f["kind"] == k for f in v["flags"]) for v in out_visits)
-            for k in ("at_risk", "balance", "insurance", "treatment", "likely_to_leave", "family")
+            for k in ("at_risk", "balance", "insurance", "treatment", "likely_to_leave", "family", "cosmetic")
         },  # fmt: skip
         "left_unbooked": left_unbooked(conn, day, fees, cfg),
     }
+
+
+def cosmetic_codes(configs_dir: Path) -> list[str]:
+    return json.loads((configs_dir / "messaging.json").read_text())["cosmetic_codes"]
 
 
 def _due_set(conn: Connection, day: date, cfg: Row, pids: list[str]) -> set[str]:
@@ -252,7 +285,8 @@ text-align:left}}ul{{margin:0;padding-left:16px}}.at_risk,.balance{{color:#9a341
 <h1>{escape(office_name)}: huddle for {h["date"]:%A %b %-d}</h1>
 <p>{len(h["visits"])} visits booked, ${h["production_scheduled"]:,.0f} scheduled{pace}.
 {h["counts"]["at_risk"]} at risk of missing, {h["counts"]["balance"]} balances to collect,
-{h["counts"]["insurance"]} insurance to re-check, {h["counts"]["treatment"]} with diagnosed work to discuss.</p>
+{h["counts"]["insurance"]} insurance to re-check, {h["counts"]["treatment"]} with diagnosed work to discuss,
+{h["counts"]["cosmetic"]} opted in and likely interested in cosmetic options (for the dentist).</p>
 <table><tr><th>Time</th><th>Provider</th><th>Patient</th><th>Booked</th><th>Needs</th></tr>{rows}</table>
 <h2>Left without a next visit ({h["left_unbooked"][0]["visit_date"] if h["left_unbooked"] else "last day"})</h2>
 <ul>{left}</ul>

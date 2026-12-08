@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from datetime import date
 
 from sqlalchemy import Engine, insert, text
@@ -16,12 +17,13 @@ from sadhana.models import next_best as nb
 from sadhana.models.train import (
     ModelResult,
     train_churn,
+    train_cosmetic_interest,
     train_missed_visit,
     train_recall_self_book,
     train_treatment_accept,
 )
 
-MODELS = (train_missed_visit, train_recall_self_book, train_treatment_accept, train_churn)
+MODELS = (train_missed_visit, train_recall_self_book, train_treatment_accept, train_churn, train_cosmetic_interest)
 
 
 def office_context(office: dict, today: date, payers: set[str]) -> dict:
@@ -54,9 +56,13 @@ def run_office(engine: Engine, office_id: str, today: date) -> list[ModelResult]
         data = features.load(conn)
         consent = dict(conn.execute(text("SELECT patient_id, marketing_consent FROM patients")).all())
     ctx = office_context(office, today, set(data["patients"]["payer"].dropna()))
-    results = [train(data, today, ctx) for train in MODELS]
+    ctx["cosmetic_codes"] = json.loads((settings.configs_dir / "messaging.json").read_text())["cosmetic_codes"]
+    # a model returns None when the office has too little to learn from (few patients opted in to cosmetic info)
+    results = [r for r in (train(data, today, ctx) for train in MODELS) if r is not None]
     with office_session(engine, office_id) as conn:
         year_end = {r["patient_id"]: r["insurance_if_done_this_year"] for r in ctx["benefits"].year_end(conn)}
+        # a model skipped tonight leaves no stale scores behind
+        conn.execute(text("DELETE FROM scores WHERE model = 'cosmetic_interest'"))
         for r in results:
             conn.execute(text("DELETE FROM scores WHERE model = :m"), {"m": r.model})
             rows = [

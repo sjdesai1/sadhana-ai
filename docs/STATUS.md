@@ -38,7 +38,8 @@ Product versions (v1 launch, then v2 to v5), pricing and verticals: `docs/strate
 - Provider scorecards and the fee schedule check in the monthly report
 - Morning huddle sheet (`make huddle`, `/offices/{id}/huddle`) with front desk alerts
 - Weekly owner digest (`make digest`, `/offices/{id}/digest`) with practice health and the postcard list
-- Last updated with: item 12, weekly owner digest
+- Cosmetic interest model for opted-in adults, a huddle note for the dentist, never a message
+- Last updated with: item 13, cosmetic interest model
 
 ## Next
 
@@ -61,7 +62,7 @@ Stage 1, before demo mode (product v1). Each item adds its own scorecard checks 
     re-check, patients who left without their next visit booked
 12. Weekly owner digest and metrics: done (docs/22_m19_digest.md), production pace, new patient retention, aging claims, pre-booking rate,
     perio upkeep, recall lists for postcards
-13. Cosmetic interest model: only patients with marketing consent; results to the dentist
+13. Cosmetic interest model: done (docs/23_m20_cosmetic.md), only patients with marketing consent; results to the dentist
 14. Same-day treatment: a hygiene patient with diagnosed work and a doctor gap now
 15. Insurance-aware booking: split work across benefit years when it saves the patient money
 16. Emergency and new-patient slot holds, released the day before
