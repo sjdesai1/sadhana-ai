@@ -44,6 +44,11 @@ def main() -> None:
             f"  overbook: {s['overbook']} slots worth doubling up, expected net ${s['overbook_net']:,.0f}\n"
             f"  outreach lift used: {lifts}"
         )
+        hd = s["holds"]
+        if hd:
+            names = {"emergency": "emergencies", "new_patient": "new patients"}
+            parts = [f"{v['holds']} for {names.get(k, k)} ({v['hours']} hours)" for k, v in hd.items()]
+            print("  held back: " + "; ".join(parts) + ", released the day before")
         iw = s["insurance_waits"]
         if iw:
             print(

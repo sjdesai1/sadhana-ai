@@ -1,0 +1,24 @@
+{
+  "note": "Emergency and new-patient holds: the 60th percentile of a week's short-notice demand over 26 weeks (emergencies within a day, new patients within two weeks), spread over the weekdays it comes in on, kept back from offers and text booking, released the day before",
+  "enabled": true,
+  "weeks": 26,
+  "quantile": 0.6,
+  "release_days": 1,
+  "max_share_of_open": 0.5,
+  "kinds": {
+    "emergency": {
+      "lead_days": 1,
+      "column": "doctor",
+      "prefer": "11:00",
+      "max_per_day": 2,
+      "minutes_floor": 30
+    },
+    "new_patient": {
+      "lead_days": 14,
+      "column": "hygiene",
+      "prefer": "10:00",
+      "max_per_day": 2,
+      "minutes_floor": 60
+    }
+  }
+}

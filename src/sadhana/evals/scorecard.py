@@ -242,6 +242,13 @@ def _outreach_metrics(engine: Engine, label: str, sim_dir: Path, days: int, m: R
         # nothing offered or booked before the day the patient's insurance pays (a visit with no plan item is a
         # cleaning only when its code says so)
         clean = "('D1110', 'D1120', 'D4910')"
+        # booked by text into time still kept back for emergencies and new patients
+        m["replies.bookings_in_holds"] = q(
+            "SELECT count(*) FROM pending_bookings b JOIN slot_holds h ON h.provider_id = b.provider_id "
+            "AND h.date = b.date AND b.start < h.start + make_interval(mins => h.minutes) "
+            "AND h.start < b.start + make_interval(mins => b.minutes) WHERE b.kind = 'book' "
+            "AND b.created_on < h.release_on"
+        )
         m["booking.before_insurance"] = sum(
             q(
                 f"SELECT count(*) FROM {t} x JOIN booking_windows w ON w.patient_id = x.patient_id "
@@ -359,6 +366,18 @@ def run_one(engine: Engine, run: Row, cfg: Row, out_root: Path, seed: int | None
     m["optimizer.plan_vs_first_come"] = plan.expected_value / plan.first_come_value if plan.first_come_value else None
     with office_session(engine, label) as conn:
         m["optimizer.double_bookings"] = _overlaps(conn, include_plan=True)
+        # held time stays clear of plan offers until its release
+        m["optimizer.offers_in_holds"] = int(
+            conn.execute(
+                text(
+                    "SELECT count(*) FROM slot_plan p JOIN slot_holds h ON h.provider_id = p.provider_id "
+                    "AND h.date = p.date AND p.start < h.start + make_interval(mins => h.minutes) "
+                    "AND h.start < p.start + make_interval(mins => p.minutes)"
+                )
+            ).scalar()
+            or 0
+        )
+        info["holds"] = plan.holds
         done = conn.execute(
             text(
                 "SELECT count(*) FILTER (WHERE status IN ('no_show', 'late_cancel')), count(*) FROM appointments "

@@ -41,7 +41,8 @@ Product versions (v1 launch, then v2 to v5), pricing and verticals: `docs/strate
 - Cosmetic interest model for opted-in adults, a huddle note for the dentist, never a message
 - Same-day treatment: open time next to a patient's own booked visit for their diagnosed work
 - Insurance-aware booking: no offer or booking before insurance pays; work past this year's max waits for January
-- Last updated with: item 15, insurance-aware booking
+- Emergency and new-patient holds from short-notice demand, released the day before
+- Last updated with: item 16, slot holds
 
 ## Next
 
@@ -67,7 +68,7 @@ Stage 1, before demo mode (product v1). Each item adds its own scorecard checks 
 13. Cosmetic interest model: done (docs/23_m20_cosmetic.md), only patients with marketing consent; results to the dentist
 14. Done (docs/24_m21_same_day.md): Same-day treatment: a hygiene patient with diagnosed work and a doctor gap now
 15. Done (docs/25_m22_insurance_booking.md): Insurance-aware booking: split work across benefit years when it saves the patient money
-16. Emergency and new-patient slot holds, released the day before
+16. Done (docs/26_m23_holds.md): Emergency and new-patient slot holds, released the day before
 17. Reminders by risk: more for likely no-shows, fewer for reliable patients
 18. Doctor exam routing during hygiene visits
 19. Reason codes: every suggestion shows its top reasons in plain words

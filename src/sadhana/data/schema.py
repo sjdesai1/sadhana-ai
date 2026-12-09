@@ -385,6 +385,19 @@ new_year_restart = Table(  # Dec-Feb: maxed out or put off diagnosed work, for w
     Column("open_value", MONEY),
 )
 
+slot_holds = Table(  # open time kept back for short-notice emergencies and new patients, released the day before
+    "slot_holds",
+    metadata,
+    _office(),
+    Column("date", Date, primary_key=True),
+    Column("provider_id", String(16), primary_key=True),
+    Column("start", Time, primary_key=True),
+    Column("column", String(16)),
+    Column("minutes", Integer),
+    Column("kind", String(16)),  # emergency or new_patient
+    Column("release_on", Date, index=True),
+)
+
 booking_windows = Table(  # the first day insurance pays for a visit, when booking sooner would cost the patient
     "booking_windows",
     metadata,

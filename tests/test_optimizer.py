@@ -137,11 +137,16 @@ def test_plan_beats_a_first_come_first_served_desk(engine, plans) -> None:
         from sadhana.optimizer import insurance
 
         planner.set_windows(insurance.load(conn))  # the desk waits for insurance too: a like-for-like comparison
+        from sadhana.optimizer import holds
+
+        hcfg = holds.load_settings(settings.configs_dir)
+        need = holds.demand(conn, SIM_TODAY, hcfg)
         cands = planner.candidates(
             data["patients"], R._scores(conn, "recall_self_book"), data["plan"],
             R._scores(conn, "treatment_accept"), {}, future,
         )  # fmt: skip
     blocks = planner.blocks(booked)
+    holds.place(planner, blocks, SIM_TODAY, need, hcfg)  # and keeps the same time back for emergencies
     used, naive = set(), 0.0
     for b in sorted(blocks, key=lambda b: (b["date"], b["start"])):
         for c in sorted(cands, key=lambda c: c["patient_id"]):
