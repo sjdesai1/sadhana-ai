@@ -49,6 +49,8 @@
     "outreach.rule_violations": ["==", 0],
     "outreach.opt_out_rate": ["<=", 0.03],
     "replies.double_bookings": ["==", 0],
+    "outreach.reminders_to_reliable": ["==", 0],
+    "outreach.reminder_calls_to_holdout": ["==", 0],
     "booking.before_insurance": ["==", 0],
     "replies.refill_winners_per_slot": ["<=", 1],
     "forecast.hygiene_weekly_error": ["<=", 0.12],

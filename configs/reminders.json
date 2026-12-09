@@ -1,0 +1,12 @@
+{
+  "note": "Reminders by risk, from each booked visit's missed-visit score against the office's average: reliable patients get the office's own reminder only; usual ones one confirmation text two days before; likely no-shows a text three days before and a desk call the day before if they have not replied",
+  "enabled": true,
+  "reliable_vs_average": 0.6,
+  "high_vs_average": 1.5,
+  "high_floor": 0.05,
+  "text_days_before": {
+    "usual": 2,
+    "high": 3
+  },
+  "call_days_before": 1
+}

@@ -49,6 +49,12 @@ def main() -> None:
             names = {"emergency": "emergencies", "new_patient": "new patients"}
             parts = [f"{v['holds']} for {names.get(k, k)} ({v['hours']} hours)" for k, v in hd.items()]
             print("  held back: " + "; ".join(parts) + ", released the day before")
+        rm = s["reminders"]
+        if rm:
+            print(
+                f"  reminders: {rm['reliable']:,} reliable visits get the office's own reminder only; {rm['usual']:,} "
+                f"get one confirmation text; {rm['high']:,} likely to miss get a text and a call if no reply"
+            )
         iw = s["insurance_waits"]
         if iw:
             print(

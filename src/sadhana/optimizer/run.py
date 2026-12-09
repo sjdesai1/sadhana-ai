@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
@@ -16,7 +17,7 @@ from sadhana.data.schema import at_risk_visits, overbook_suggestions, slot_plan
 from sadhana.economics import observed
 from sadhana.economics.engine import inputs_for
 from sadhana.models import features
-from sadhana.optimizer import family, holds, insurance, new_year, same_day, year_end
+from sadhana.optimizer import family, holds, insurance, new_year, reminders, same_day, year_end
 from sadhana.optimizer.plan import AtRisk, Fill, Overbook, Planner, as_rows
 
 
@@ -37,6 +38,7 @@ class PlanResult:
     new_year: dict[str, Any] = field(default_factory=dict)  # Dec-Feb: maxed out or put off, for new benefits
     insurance_waits: dict[str, Any] = field(default_factory=dict)  # visits held until insurance pays
     holds: dict[str, Any] = field(default_factory=dict)  # time kept back for emergencies and new patients
+    reminders: dict[str, Any] = field(default_factory=dict)  # reminders by risk: tiers, texts, desk calls
 
     @property
     def expected_value(self) -> float:
@@ -67,6 +69,7 @@ class PlanResult:
             "same_day_offers": sum(f.reason.startswith("same_day:") for f in self.fills),
             "insurance_waits": self.insurance_waits,
             "holds": self.holds,
+            "reminders": self.reminders,
         }
 
 
@@ -218,6 +221,12 @@ def plan_office(engine: Engine, office_id: str, today: date) -> PlanResult:
             conn.execute(insert(overbook_suggestions), [{"office_id": office_id, **r} for r in as_rows(extra)])
         if hcfg["enabled"]:
             holds.save(conn, office_id, kept, today, hcfg)
+        rcfg = reminders.load_settings(settings.configs_dir)
+        if rcfg["enabled"]:  # more reminders for likely no-shows, fewer for reliable patients
+            send_days = json.loads((settings.configs_dir / "messaging.json").read_text())["send_days"]
+            rem = reminders.build(booked, missed, today, rcfg, send_days)
+            reminders.save(conn, office_id, rem)
+            result.reminders = reminders.summary(rem)
         ye = year_end.build(conn, office, today, settings.configs_dir)
         year_end.save(conn, office_id, ye)
         result.year_end = ye.summary()
