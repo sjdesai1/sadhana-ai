@@ -106,7 +106,7 @@ class ReplyDesk:
         return f"r-{self.day:%Y%m%d}-{self.seq:06d}-{contact}-{n}"
 
     def _offer_times(self, contact: str, patient: str, visit: Row, plan_id: str, key: str) -> tuple[str, Row]:
-        opts = self.sched.openings(patient, visit, self.s["booking_options"], self.day + timedelta(days=1))
+        opts = self.sched.openings(patient, visit, self.s["booking_options"], self.day + timedelta(days=1), plan_id)
         if not opts:
             desk.add(self.conn, self.office["office_id"], self.s, "call", patient,
                      "Patient wants to book; no openings to offer by text", self.day, contact)  # fmt: skip

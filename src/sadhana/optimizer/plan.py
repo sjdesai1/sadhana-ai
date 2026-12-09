@@ -26,6 +26,7 @@ Row = dict[str, Any]
 SRP = {"D4341", "D4342", "D4355"}
 ROOT_CANAL = {"D3310", "D3320", "D3330"}
 COSMETIC = {"D9972", "D8090", "D2962"}
+CLEANINGS = {"D1110", "D1120", "D4910"}
 
 
 @dataclass
@@ -99,6 +100,22 @@ class Planner:
             code: {s["id"] for s in office["staff"] if can_perform(s, proc, office)[0]}
             for code, proc in self.catalog.items()
         }
+        self.windows: dict[tuple[str, str], date] = {}  # (patient, plan item or "" for a cleaning): first covered day
+        self.window_by_code: dict[tuple[str, str], date] = {}
+
+    def set_windows(self, rows: list[Row]) -> None:
+        """The first day insurance pays for each visit that should wait (optimizer.insurance)."""
+        self.windows = {(r["patient_id"], r["plan_id"] or ""): r["not_before"] for r in rows}
+        self.window_by_code = {(r["patient_id"], r["code"]): r["not_before"] for r in rows}
+
+    def allowed(self, patient_id: str, plan_id: str, day: date, code: str = "") -> bool:
+        """False when the patient's plan would not pay for this visit on `day` yet. A cleaning has no plan item;
+        treatment known only by its code (a waitlisted visit) is looked up by code."""
+        if not plan_id and code and code not in CLEANINGS:
+            w = self.window_by_code.get((patient_id, code))
+        else:
+            w = self.windows.get((patient_id, plan_id or ""))
+        return w is None or day >= w
 
     # schedule
 
@@ -204,6 +221,8 @@ class Planner:
         pid = block["provider_id"]
         if cand["column"] != block["column"] or pid not in self.eligible.get(cand["code"], set()):
             return 0.0, 0.0
+        if not self.allowed(cand["patient_id"], cand["plan_id"], block["date"]):
+            return 0.0, 0.0  # insurance would not pay yet: no offer before the day it does
         if self.cal.duration(pid, cand["minutes"]) > block["minutes"]:
             return 0.0, 0.0
         margin = self._margin(cand["code"], cand["payer"], pid)

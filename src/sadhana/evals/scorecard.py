@@ -239,6 +239,17 @@ def _outreach_metrics(engine: Engine, label: str, sim_dir: Path, days: int, m: R
         sent = q("SELECT count(*) FROM messages WHERE kind <> 'reply'")
         m["outreach.opt_out_rate"] = r.opt_outs / sent if sent else 0.0
         m["replies.double_bookings"] = _overlaps(conn, include_plan=False)
+        # nothing offered or booked before the day the patient's insurance pays (a visit with no plan item is a
+        # cleaning only when its code says so)
+        clean = "('D1110', 'D1120', 'D4910')"
+        m["booking.before_insurance"] = sum(
+            q(
+                f"SELECT count(*) FROM {t} x JOIN booking_windows w ON w.patient_id = x.patient_id "
+                f"AND w.plan_id = coalesce(x.plan_id, '') WHERE x.date < w.not_before {extra}"
+                f"AND (coalesce(x.plan_id, '') <> '' OR x.code IN {clean})"
+            )
+            for t, extra in (("slot_plan", ""), ("pending_bookings", "AND x.kind = 'book' "), ("refill_offers", ""))
+        )
         m["replies.refill_winners_per_slot"] = q(
             "SELECT coalesce(max(n), 0) FROM (SELECT slot_key, count(*) n FROM refill_offers WHERE status = 'won' "
             "GROUP BY 1) x"

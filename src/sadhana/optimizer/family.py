@@ -80,6 +80,8 @@ def offers(
             last = last_cleaning.get(m)
             if last is not None and _add_months(last, cfg["months_between_cleanings"]) > a.date:
                 continue  # not due yet
+            if not planner.allowed(m, "", a.date):
+                continue  # the plan would not pay for this cleaning yet
             p = people.loc[m]
             age = (pd.Timestamp(a.date) - pd.Timestamp(p["birth_date"])).days / 365.25
             code = "D4910" if p["perio_maintenance"] else ("D1120" if age < 14 else "D1110")

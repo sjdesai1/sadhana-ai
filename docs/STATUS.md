@@ -40,7 +40,8 @@ Product versions (v1 launch, then v2 to v5), pricing and verticals: `docs/strate
 - Weekly owner digest (`make digest`, `/offices/{id}/digest`) with practice health and the postcard list
 - Cosmetic interest model for opted-in adults, a huddle note for the dentist, never a message
 - Same-day treatment: open time next to a patient's own booked visit for their diagnosed work
-- Last updated with: item 14, same-day treatment
+- Insurance-aware booking: no offer or booking before insurance pays; work past this year's max waits for January
+- Last updated with: item 15, insurance-aware booking
 
 ## Next
 
@@ -65,7 +66,7 @@ Stage 1, before demo mode (product v1). Each item adds its own scorecard checks 
     perio upkeep, recall lists for postcards
 13. Cosmetic interest model: done (docs/23_m20_cosmetic.md), only patients with marketing consent; results to the dentist
 14. Done (docs/24_m21_same_day.md): Same-day treatment: a hygiene patient with diagnosed work and a doctor gap now
-15. Insurance-aware booking: split work across benefit years when it saves the patient money
+15. Done (docs/25_m22_insurance_booking.md): Insurance-aware booking: split work across benefit years when it saves the patient money
 16. Emergency and new-patient slot holds, released the day before
 17. Reminders by risk: more for likely no-shows, fewer for reliable patients
 18. Doctor exam routing during hygiene visits
