@@ -5,11 +5,12 @@ A patient with a toothache calls today and wants to be seen today or tomorrow; a
 this week. An office that has filled every hour with recall and treatment offers sends both elsewhere, and the new
 patient rarely comes back. So, per weekday, the office's own history sets how much to keep back:
 
-- Demand: visits of that kind booked at short notice (emergencies within a day, new patients within a week) on
-  each open day of that weekday over the last 26 weeks
-- Holds: a typical day's demand (the 60th percentile of those days), each as long as the typical such visit, in the
-  column those visits use (emergencies with a doctor, new patients in hygiene), placed near the time they usually
-  start, never more than half the day's open time in that column
+- Demand: visits of that kind booked at short notice (emergencies within a day, new patients within two weeks) over
+  the last 26 weeks
+- Holds: a typical week's demand (the 60th percentile of those weeks), spread over the weekdays those calls come in
+  on, each as long as the typical such visit, in the column those visits use (emergencies with a doctor, new
+  patients in hygiene), placed near the time they usually start, never more than half the day's open time in that
+  column. Weeks rather than days: one day at a time, a smaller office's typical day has no such call at all
 
 Holds come out of the open time before anything else in the plan, so no offer goes there. Booking by text skips them
 too. The day before, a hold is released: the desk can give it to anyone, and the huddle lists it as open.
@@ -69,13 +70,27 @@ def demand(conn: Connection, today: date, cfg: Row) -> dict[tuple[str, int], Row
         minutes += -minutes % 10
         starts = [r[2].hour * 60 + r[2].minute for r in rows if r[2]]
         prefer = int(median(starts)) if starts else to_min(k["prefer"])
-        for wd in range(7):
-            counts = [per_day.get(d, 0) for d in open_days if d.weekday() == wd]
-            if not counts:
-                continue
-            n = min(k["max_per_day"], math.floor(float(np.quantile(counts, cfg["quantile"])) + 0.5))
-            if n > 0:
-                out[(kind, wd)] = {"holds": n, "minutes": minutes, "column": column, "prefer": prefer}
+        # a typical week's short-notice calls (one day at a time, a smaller office's typical day is zero), spread over
+        # the weekdays they come in on
+        weeks: dict[date, int] = {}
+        for d in open_days:
+            weeks.setdefault(d - timedelta(days=d.weekday()), 0)
+        for d, c in per_day.items():
+            weeks[d - timedelta(days=d.weekday())] = weeks.get(d - timedelta(days=d.weekday()), 0) + c
+        week_need = math.floor(float(np.quantile(list(weeks.values()), cfg["quantile"])) + 0.5) if weeks else 0
+        open_wd = {d.weekday() for d in open_days}
+        by_wd = {wd: sum(c for d, c in per_day.items() if d.weekday() == wd) for wd in open_wd}
+        total = sum(by_wd.values())
+        if not week_need or not total:
+            continue
+        share = {wd: week_need * by_wd[wd] / total for wd in sorted(open_wd)}
+        n = {wd: math.floor(v) for wd, v in share.items()}
+        for wd in sorted(share, key=lambda w: (-(share[w] - n[w]), w))[: week_need - sum(n.values())]:
+            n[wd] += 1  # largest remainders get the rest
+        for wd, holds_n in n.items():
+            holds_n = min(holds_n, k["max_per_day"])
+            if holds_n > 0:
+                out[(kind, wd)] = {"holds": holds_n, "minutes": minutes, "column": column, "prefer": prefer}
     return out
 
 

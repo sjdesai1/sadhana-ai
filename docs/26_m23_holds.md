@@ -11,12 +11,13 @@ away rarely comes back. Filling the schedule should not cost the office the call
 
 ## How much to keep back
 
-From the office's own last 26 weeks, per weekday:
+From the office's own last 26 weeks:
 
-- Short-notice demand: emergencies booked within a day of the visit, new patients within a week, on each open day
-  of that weekday (cancellations made before the day do not count)
-- Holds: the 60th percentile of those days (most days are covered, without holding time that goes unused week
-  after week), at most 2 of each kind a day
+- Short-notice demand: emergencies booked within a day of the visit, new patients within two weeks (they ask for a
+  first visit within days and take the first opening); cancellations made before the day do not count
+- Holds: the 60th percentile of a week's demand (most weeks are covered, without holding time that goes unused
+  week after week), spread over the weekdays those calls come in on, at most 2 of each kind a day. Weeks rather
+  than days: one day at a time, a smaller office's typical day has no such call, which would hold nothing
 - Each hold is as long as the typical such visit (at least 30 minutes for an emergency, 60 for a new patient), in
   the column those visits use (emergencies with a doctor, new patients in hygiene), near the time they usually
   start, and never more than half the day's open time in that column
