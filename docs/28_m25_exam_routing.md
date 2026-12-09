@@ -18,6 +18,11 @@ doctor gets free: the patient sits in the chair, and the next cleaning starts la
 - Ties go to the patient's own dentist (the doctor they last saw), then whoever has done fewer exams that day
 - A doctor is busy during their own booked visits (and the agents' bookings), lunch and exams already planned;
   never double-booked
+- Except one step-out window in each longer doctor visit (40 minutes or more), from 5 to 20 minutes in: the dentist
+  numbs the patient and steps out while the anesthetic takes effect, which is how offices fit exams in. Without
+  it, the first run left most exams waiting after the cleaning (11 of 19 conflicts at the group office). An office
+  that does not work this way turns it off (`step_out` in the settings). The usual-way comparison gets the same
+  windows, so the minutes saved stay fair
 - A wait over 10 minutes after the cleaning, or no doctor free before closing, is a conflict on the sheet, so the
   desk can move a visit or warn the patient
 

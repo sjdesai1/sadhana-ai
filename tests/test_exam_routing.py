@@ -58,9 +58,14 @@ def test_no_doctor_is_double_booked(engine, routed) -> None:
             text("SELECT provider_id, start, \"end\" FROM appointments WHERE status = 'scheduled' AND date = :d"),
             {"d": day},
         ).all()
+    so = huddle.load_settings(settings.configs_dir)["step_out"]
     taken: dict[str, list[tuple[int, int]]] = {}
     for p, s, e in visits:
-        taken.setdefault(p, []).append((s.hour * 60 + s.minute, e.hour * 60 + e.minute))
+        a, b = s.hour * 60 + s.minute, e.hour * 60 + e.minute
+        if so["enabled"] and p in doctors and b - a >= so["min_visit_minutes"]:
+            taken.setdefault(p, []).extend([(a, a + so["from_minute"]), (a + so["to_minute"], b)])  # step-out window
+        else:
+            taken.setdefault(p, []).append((a, b))
     if cal.lunch:
         for d in doctors:
             taken.setdefault(d, []).append(cal.lunch)

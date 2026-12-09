@@ -32,7 +32,14 @@
     "miss_risk_floor": 0.05,
     "cosmetic_top_share": 0.2,
     "exam_window_minutes": 20,
-    "conflict_wait_minutes": 10
+    "conflict_wait_minutes": 10,
+    "step_out": {
+      "enabled": true,
+      "min_visit_minutes": 40,
+      "from_minute": 5,
+      "to_minute": 20,
+      "note": "A dentist steps out of a longer procedure while the anesthetic takes effect (minutes 5 to 20) and can do one hygiene exam then"
+    }
   },
   "digest": {
     "compare_weeks": 4,

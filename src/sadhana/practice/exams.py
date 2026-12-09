@@ -7,7 +7,9 @@ that visit, so the exam fits inside the cleaning (in its last 20 minutes) rather
 
 - Order: cleanings by when they end; each takes the doctor who can do it with the least wait, the patient's own
   dentist first on a tie (continuity), then whoever has done fewer exams that day
-- A doctor is busy during their own booked visits, lunch and exams already planned
+- A doctor is busy during their own booked visits, lunch and exams already planned, except one step-out window in
+  each longer visit (40 minutes or more): from 5 to 20 minutes in, while the anesthetic takes effect, as dentists
+  do; an office that does not work this way turns it off
 - Exam length from the procedure catalog (periodic 10 minutes, perio 15, new patient 20)
 - A cleaning with no doctor free until well after it ends is a conflict on the huddle sheet, with the best time
   there is, so the desk can move a visit or warn the patient
@@ -74,7 +76,13 @@ def route(conn: Connection, office: Row, day: date, configs_dir: Path, cfg: Row)
         {"d": day},
     ):
         if pid in busy:
-            busy[pid].append((s.hour * 60 + s.minute, e.hour * 60 + e.minute))
+            a, b = s.hour * 60 + s.minute, e.hour * 60 + e.minute
+            so = cfg["step_out"]
+            if so["enabled"] and b - a >= so["min_visit_minutes"]:
+                # the dentist numbs the patient and steps out while the anesthetic takes effect: one exam fits
+                busy[pid] += [(a, a + so["from_minute"]), (a + so["to_minute"], b)]
+            else:
+                busy[pid].append((a, b))
     usual_busy = {d: list(b) for d, b in busy.items()}
     own = {
         p: d
