@@ -67,6 +67,7 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
     # where missed visits are rare, and almost everybody where they are common)
     average = sum(miss.values()) / len(miss) if miss else 0.0
     miss_cut = max(cfg["miss_risk_floor"], cfg["miss_risk_vs_average"] * average)
+    silent = _no_reply(conn, day, configs_dir, miss)  # texted to confirm, no reply: the chance is raised
     churn = {
         r["patient_id"]: float(r["churn_risk"])
         for r in _rows(conn, "SELECT patient_id, churn_risk FROM patient_value WHERE patient_id = ANY(:p)", {"p": pids})
@@ -143,7 +144,9 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
     for v in visits:
         pid, flags = v["patient_id"], []
         if miss_cut and miss.get(v["appt_id"], 0.0) >= miss_cut:
-            flags.append({"kind": "at_risk", "text": f"{miss[v['appt_id']]:.0%} chance of missing: confirm by phone"})
+            why = "; no reply to the reminder" if v["appt_id"] in silent else ""
+            flags.append({"kind": "at_risk", "text": f"{miss[v['appt_id']]:.0%} chance of missing{why}: confirm by "
+                          "phone"})  # fmt: skip
         owed = balances.get(guarantor.get(pid, pid), 0.0)
         if owed >= cfg["balance_min"]:
             flags.append({"kind": "balance", "text": f"collect ${owed:,.0f} at check-in (family's own balance)"})
@@ -187,7 +190,8 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
         if pid in held:
             flags.append({"kind": "same_day", "text": f"open at {held[pid]['start']} next to this visit for "
                           f"diagnosed work ({held[pid]['code']}): offer it at check-in"})  # fmt: skip
-        out_visits.append({**v, "flags": flags})
+        out_visits.append({**v, "flags": flags, "p_missed": miss.get(v["appt_id"], 0.0),
+                           "no_reply": v["appt_id"] in silent})  # fmt: skip
 
     produced = sum(fees.get(c, 0.0) for v in visits for c in v["codes"].split())
     # the usual day on the same footing: fees of the codes on each day's completed visits, last 90 days
@@ -238,6 +242,21 @@ def same_day_options(conn: Connection, office: Row, day: date, configs_dir: Path
     planner = Planner(office, configs_dir, day)
     blocks = same_day.day_blocks(planner, g["booked"], day)
     return same_day.offers(planner, g["booked"], blocks, g["plan"], g["accept"], g["patients"], g["miss"], cfg)
+
+
+def _no_reply(conn: Connection, day: date, configs_dir: Path, miss: dict[str, float]) -> set[str]:
+    """Visits on `day` texted to confirm with no reply yet: their missed-visit chance is raised in `miss`."""
+    from sadhana.agents import reply_signal
+    from sadhana.optimizer import reminders
+
+    rows = _rows(conn, "SELECT appt_id FROM reminder_plan WHERE date = :d AND text_on < :d", {"d": day})
+    done = reply_signal.confirmed(conn)
+    silent = {r["appt_id"] for r in rows if r["appt_id"] not in done and r["appt_id"] in miss}
+    if silent:
+        r = reply_signal.ratio(conn, day, reminders.load_settings(configs_dir)["no_reply"])["ratio"]
+        for a in silent:
+            miss[a] = reply_signal.adjust(miss[a], r)
+    return silent
 
 
 def _released_holds(conn: Connection, day: date) -> list[Row]:

@@ -47,7 +47,10 @@ def test_flags_follow_the_data(engine, sheet) -> None:
     for v in sheet["visits"]:
         kinds = {f["kind"] for f in v["flags"]}
         assert kinds <= KINDS
-        assert ("at_risk" in kinds) == (float(miss.get(v["appt_id"], 0)) >= sheet["miss_cut"])
+        # the model's score, raised when the patient has not answered the confirmation text
+        assert v["p_missed"] >= float(miss.get(v["appt_id"], 0)) - 1e-9
+        assert v["no_reply"] or abs(v["p_missed"] - float(miss.get(v["appt_id"], 0))) < 1e-9
+        assert ("at_risk" in kinds) == (v["p_missed"] >= sheet["miss_cut"])
         assert ("treatment" in kinds) == (v["patient_id"] in open_tx)
     assert sheet["counts"]["treatment"] > 0 and sheet["miss_cut"] >= cfg["miss_risk_floor"]
     assert sheet["production_scheduled"] > 0 and sheet["usual_production"] > 0

@@ -152,6 +152,8 @@ def respond(
         if success:
             agent.receive(contact_id, "sms", "C" if r["purpose"] == "confirm" else rng.choice(["Yes", "yes", "Sure"]))
             pick_if_offered(contact_id)
+        elif r["purpose"] == "confirm" and rng.random() < cfg["confirm_then_miss"]:
+            agent.receive(contact_id, "sms", "C")  # confirms, then does not come anyway
         elif r["purpose"] == "confirm" and rng.random() < cfg["reschedule_share"]:
             agent.receive(contact_id, "sms", rng.choice(["R", "Can I do another day instead?"]))
             pick_if_offered(contact_id)

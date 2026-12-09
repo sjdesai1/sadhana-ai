@@ -385,6 +385,21 @@ new_year_restart = Table(  # Dec-Feb: maxed out or put off diagnosed work, for w
     Column("open_value", MONEY),
 )
 
+reminder_plan = Table(  # reminders by risk: the confirmation text and day-before call for each booked visit
+    "reminder_plan",
+    metadata,
+    _office(),
+    Column("appt_id", String(48), primary_key=True),
+    Column("patient_id", String(16), index=True),
+    Column("date", Date),
+    Column("start", String(5)),
+    Column("tier", String(16)),  # reliable, usual or high
+    Column("p_missed", Numeric(6, 4)),
+    Column("text_on", Date, index=True),  # empty: the office's own reminder only
+    Column("call_on", Date),  # the day before: no reply raises the chance; a desk call if it reaches call_cut
+    Column("call_cut", Numeric(6, 4)),  # the likely-to-miss tier's lowest score
+)
+
 slot_holds = Table(  # open time kept back for short-notice emergencies and new patients, released the day before
     "slot_holds",
     metadata,

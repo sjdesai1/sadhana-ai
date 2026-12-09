@@ -42,7 +42,8 @@ Product versions (v1 launch, then v2 to v5), pricing and verticals: `docs/strate
 - Same-day treatment: open time next to a patient's own booked visit for their diagnosed work
 - Insurance-aware booking: no offer or booking before insurance pays; work past this year's max waits for January
 - Emergency and new-patient holds from short-notice demand, released the day before
-- Last updated with: item 16, slot holds
+- Reminders by risk: office reminder only for reliable patients, a text for most, a text and a call for likely no-shows; no reply to the reminder raises the chance the day before (measured on the office's own confirmations)
+- Last updated with: item 17, reminders by risk
 
 ## Next
 
@@ -69,7 +70,7 @@ Stage 1, before demo mode (product v1). Each item adds its own scorecard checks 
 14. Done (docs/24_m21_same_day.md): Same-day treatment: a hygiene patient with diagnosed work and a doctor gap now
 15. Done (docs/25_m22_insurance_booking.md): Insurance-aware booking: split work across benefit years when it saves the patient money
 16. Done (docs/26_m23_holds.md): Emergency and new-patient slot holds, released the day before
-17. Reminders by risk: more for likely no-shows, fewer for reliable patients
+17. Done (docs/27_m24_reminders.md): Reminders by risk: more for likely no-shows, fewer for reliable patients
 18. Doctor exam routing during hygiene visits
 19. Reason codes: every suggestion shows its top reasons in plain words
 20. Closure rebooking: a storm closure rebooks everyone affected in one go
