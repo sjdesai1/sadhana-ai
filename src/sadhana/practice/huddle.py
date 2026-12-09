@@ -220,6 +220,8 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
             )
         },  # fmt: skip
         "left_unbooked": left_unbooked(conn, day, fees, cfg),
+        # time kept back for emergencies and new patients, released yesterday: open for the desk to give anyone
+        "released_holds": _released_holds(conn, day),
     }
 
 
@@ -236,6 +238,12 @@ def same_day_options(conn: Connection, office: Row, day: date, configs_dir: Path
     planner = Planner(office, configs_dir, day)
     blocks = same_day.day_blocks(planner, g["booked"], day)
     return same_day.offers(planner, g["booked"], blocks, g["plan"], g["accept"], g["patients"], g["miss"], cfg)
+
+
+def _released_holds(conn: Connection, day: date) -> list[Row]:
+    from sadhana.optimizer import holds
+
+    return holds.released_on(conn, day)
 
 
 def cosmetic_codes(configs_dir: Path) -> list[str]:
@@ -307,6 +315,12 @@ def render(h: Row, office_name: str) -> str:
         or "<li>Everyone left with a next visit booked.</li>"
     )
     rows = "".join(li(v) for v in h["visits"] if v["flags"])
+    kinds = {"emergency": "emergencies", "new_patient": "new patients"}
+    held = (
+        "".join(f"<li>{escape(r['start'])} with {escape(r['provider_id'])}, {r['minutes']} min (kept for "
+                f"{kinds.get(r['kind'], r['kind'])})</li>" for r in h.get("released_holds", []))
+        or "<li>None today.</li>"
+    )  # fmt: skip
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width, initial-scale=1"><title>Huddle {h["date"]}</title>
 <style>body{{font:14px/1.4 system-ui,sans-serif;margin:16px;color:#1d1d1f;background:#fff}}
@@ -321,5 +335,7 @@ text-align:left}}ul{{margin:0;padding-left:16px}}.at_risk,.balance{{color:#9a341
 <table><tr><th>Time</th><th>Provider</th><th>Patient</th><th>Booked</th><th>Needs</th></tr>{rows}</table>
 <h2>Left without a next visit ({h["left_unbooked"][0]["visit_date"] if h["left_unbooked"] else "last day"})</h2>
 <ul>{left}</ul>
+<h2>Released holds: open for anyone today</h2>
+<ul>{held}</ul>
 <p style="color:#555">For the office team. Patient names are in the PMS; nothing here is sent to patients.</p>
 </body></html>"""

@@ -44,6 +44,10 @@ def main() -> None:
             f"  overbook: {s['overbook']} slots worth doubling up, expected net ${s['overbook_net']:,.0f}\n"
             f"  outreach lift used: {lifts}"
         )
+        hd = s["holds"]
+        if hd:
+            print("  held back: " + "; ".join(f"{v['holds']} for {k.replace('_', ' ')}s ({v['hours']} hours)"
+                                               for k, v in hd.items()) + ", released the day before")  # fmt: skip
         iw = s["insurance_waits"]
         if iw:
             print(

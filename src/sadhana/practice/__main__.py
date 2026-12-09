@@ -45,6 +45,7 @@ def main() -> None:
               f"{c['treatment']}, likely to leave {c['likely_to_leave']}, family due {c['family']}, "
               f"cosmetic {c['cosmetic']}, same-day {c['same_day']}")  # fmt: skip
         print(f"  left last day without a next visit: {len(h['left_unbooked'])}")
+        print(f"  holds released for today (emergencies, new patients): {len(h['released_holds'])}")
         print(f"  sheet: {out}")
 
 

@@ -16,6 +16,7 @@ from sadhana.config import settings
 from sadhana.data.schema import pending_bookings
 from sadhana.economics import observed
 from sadhana.office_calendar import age_at, hhmm, to_min
+from sadhana.optimizer import holds
 from sadhana.optimizer.plan import Planner
 from sadhana.optimizer.run import gather
 
@@ -35,6 +36,9 @@ class Scheduler:
         self.g = gather(conn, today, today + timedelta(days=horizon_days))
         self.patients = self.g["patients"].set_index("patient_id")
         self.planner.set_windows(self.g["windows"])  # nothing booked before the day insurance pays
+        # time kept back for short-notice emergencies and new patients: not booked by text until it is released
+        for h in holds.unreleased(conn, today):
+            self.cal.book(h["date"], h["provider_id"], to_min(h["start"]), h["minutes"])
         pending = conn.execute(
             text(
                 "SELECT kind, booking_id, patient_id, appt_id, date, start, minutes, provider_id FROM pending_bookings "

@@ -16,7 +16,7 @@ from sadhana.data.schema import at_risk_visits, overbook_suggestions, slot_plan
 from sadhana.economics import observed
 from sadhana.economics.engine import inputs_for
 from sadhana.models import features
-from sadhana.optimizer import family, insurance, new_year, same_day, year_end
+from sadhana.optimizer import family, holds, insurance, new_year, same_day, year_end
 from sadhana.optimizer.plan import AtRisk, Fill, Overbook, Planner, as_rows
 
 
@@ -36,6 +36,7 @@ class PlanResult:
     year_end: dict[str, Any] = field(default_factory=dict)  # Oct-Dec: covered checkups, dentist notes, cosmetic
     new_year: dict[str, Any] = field(default_factory=dict)  # Dec-Feb: maxed out or put off, for new benefits
     insurance_waits: dict[str, Any] = field(default_factory=dict)  # visits held until insurance pays
+    holds: dict[str, Any] = field(default_factory=dict)  # time kept back for emergencies and new patients
 
     @property
     def expected_value(self) -> float:
@@ -65,6 +66,7 @@ class PlanResult:
             "family_offers": sum(f.reason.startswith("family:") for f in self.fills),
             "same_day_offers": sum(f.reason.startswith("same_day:") for f in self.fills),
             "insurance_waits": self.insurance_waits,
+            "holds": self.holds,
         }
 
 
@@ -161,6 +163,12 @@ def plan_office(engine: Engine, office_id: str, today: date) -> PlanResult:
     booked, missed = g["booked"], g["missed"]
     cands = planner.candidates(g["patients"], g["recall"], g["plan"], g["accept"], g["miss"], g["future"])
     blocks = planner.blocks(booked)
+    hcfg = holds.load_settings(settings.configs_dir)
+    kept: list = []
+    if hcfg["enabled"]:  # short-notice emergencies and new patients: time kept back first, released the day before
+        with office_session(engine, office_id) as conn:
+            need = holds.demand(conn, today, hcfg)
+        kept = holds.place(planner, blocks, today, need, hcfg)
     first_come = planner.first_come([dict(b) for b in blocks], cands)
     fam = family.load_settings(settings.configs_dir)
     together: list = []
@@ -183,6 +191,11 @@ def plan_office(engine: Engine, office_id: str, today: date) -> PlanResult:
         office_id, today, len(blocks), sum(b["minutes"] for b in blocks) / 60, fills, risky,
         extra, first_come, sorted(rates.flagged()), dict(planner.cfg["outreach_lift"]), planner.lift_source,
     )  # fmt: skip
+    result.holds = {
+        k: {"holds": sum(h["kind"] == k for h in kept), "hours": round(sum(h["minutes"] for h in kept if h["kind"] == k)
+                                                                        / 60, 1)}
+        for k in hcfg["kinds"]
+    }  # fmt: skip
     moved = [w for w in windows if w["reason"] == "new_year"]
     result.insurance_waits = {
         "cleanings_waiting_for_coverage": sum(w["reason"] == "frequency" for w in windows),
@@ -203,6 +216,8 @@ def plan_office(engine: Engine, office_id: str, today: date) -> PlanResult:
             conn.execute(insert(at_risk_visits), [{"office_id": office_id, **r} for r in as_rows(risky)])
         if extra:
             conn.execute(insert(overbook_suggestions), [{"office_id": office_id, **r} for r in as_rows(extra)])
+        if hcfg["enabled"]:
+            holds.save(conn, office_id, kept, today, hcfg)
         ye = year_end.build(conn, office, today, settings.configs_dir)
         year_end.save(conn, office_id, ye)
         result.year_end = ye.summary()

@@ -41,6 +41,8 @@
     "models.protected_inputs": ["==", 0],
     "optimizer.plan_vs_first_come": [">=", 1.5],
     "optimizer.double_bookings": ["==", 0],
+    "optimizer.offers_in_holds": ["==", 0],
+    "replies.bookings_in_holds": ["==", 0],
     "outreach.recall_lift_error_in_se": ["<=", 3],
     "outreach.treatment_lift_error_in_se": ["<=", 3],
     "outreach.segment_lift_worst_error_in_se": ["<=", 3.5],
