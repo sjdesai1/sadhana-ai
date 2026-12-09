@@ -11,10 +11,18 @@
     "recall": 0.15,
     "treatment": 0.07,
     "slot_offer_factor": 1.3,
-    "segment_factor": {"new": 1.0, "established": 1.2, "lapsed": 0.5},
+    "segment_factor": {
+      "new": 1.0,
+      "established": 1.2,
+      "lapsed": 0.5
+    },
     "segment_note": "Regular patients answer the office more; patients gone 18 months or more answer far less",
     "confirm_effect": 0.3,
-    "channel": {"sms": 1.0, "email": 0.5, "desk_call": 0.8},
+    "channel": {
+      "sms": 1.0,
+      "email": 0.5,
+      "desk_call": 0.8
+    },
     "note": "share of people who would not have acted that outreach moves, scaled by each person's responsiveness and trust"
   },
   "opt_out": {
@@ -26,7 +34,16 @@
   "question_share": 0.25,
   "reschedule_share": 0.35,
   "pick_option": 0.85,
-  "waitlist": {"join": 0.25, "accept": 0.6, "note": "Hidden: share of patients booked more than two weeks out who reply WAIT when offered, and share of them who take an earlier time when it comes (before text responsiveness)"},
+  "waitlist": {
+    "join": 0.25,
+    "accept": 0.6,
+    "note": "Hidden: share of patients booked more than two weeks out who reply WAIT when offered, and share of them who take an earlier time when it comes (before text responsiveness)"
+  },
   "advance_cancel_per_day": 0.006,
-  "desk": {"resolve_per_day": 0.7, "approve": 0.8}
+  "desk": {
+    "resolve_per_day": 0.7,
+    "approve": 0.8
+  },
+  "confirm_then_miss": 0.2,
+  "confirm_note": "Hidden: patients reply C only when they mean to come, except a share of eventual no-shows (confirm_then_miss) who confirm and miss anyway; so a missing reply carries real risk, as it does in offices, without being a sure sign"
 }

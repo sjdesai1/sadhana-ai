@@ -396,7 +396,8 @@ reminder_plan = Table(  # reminders by risk: the confirmation text and day-befor
     Column("tier", String(16)),  # reliable, usual or high
     Column("p_missed", Numeric(6, 4)),
     Column("text_on", Date, index=True),  # empty: the office's own reminder only
-    Column("call_on", Date),  # likely to miss: a desk call the day before if there is no reply
+    Column("call_on", Date),  # the day before: no reply raises the chance; a desk call if it reaches call_cut
+    Column("call_cut", Numeric(6, 4)),  # the likely-to-miss tier's lowest score
 )
 
 slot_holds = Table(  # open time kept back for short-notice emergencies and new patients, released the day before

@@ -33,13 +33,14 @@ from scipy.stats import spearmanr
 from sklearn.metrics import roc_auc_score
 from sqlalchemy import Engine, text
 
-from sadhana.agents import uplift
+from sadhana.agents import reply_signal, uplift
 from sadhana.agents.outreach import in_holdout
 from sadhana.agents.run import OUTREACH_TABLES, run_outreach
 from sadhana.config import settings
 from sadhana.data.db import office_session
 from sadhana.models import features as F
 from sadhana.models.run import run_office
+from sadhana.optimizer import reminders
 from sadhana.optimizer.horizon import backtest, forecast_office
 from sadhana.optimizer.run import plan_office
 from sadhana.simulator import responses
@@ -252,6 +253,9 @@ def _outreach_metrics(engine: Engine, label: str, sim_dir: Path, days: int, m: R
         m["outreach.reminder_calls_to_holdout"] = sum(
             in_holdout(label, pid, "confirm", share)
             for (pid,) in conn.execute(text("SELECT patient_id FROM desk_tasks WHERE ref_id LIKE 'remind-%'"))
+        )
+        info["reply_signal"] = reply_signal.ratio(
+            conn, SIM_TODAY + timedelta(days=90), reminders.load_settings(settings.configs_dir)["no_reply"]
         )
         # booked by text into time still kept back for emergencies and new patients
         m["replies.bookings_in_holds"] = q(

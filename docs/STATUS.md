@@ -42,7 +42,7 @@ Product versions (v1 launch, then v2 to v5), pricing and verticals: `docs/strate
 - Same-day treatment: open time next to a patient's own booked visit for their diagnosed work
 - Insurance-aware booking: no offer or booking before insurance pays; work past this year's max waits for January
 - Emergency and new-patient holds from short-notice demand, released the day before
-- Reminders by risk: office reminder only for reliable patients, a text for most, a text and a call for likely no-shows
+- Reminders by risk: office reminder only for reliable patients, a text for most, a text and a call for likely no-shows; no reply to the reminder raises the chance the day before (measured on the office's own confirmations)
 - Last updated with: item 17, reminders by risk
 
 ## Next

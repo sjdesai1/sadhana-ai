@@ -97,6 +97,7 @@ def demand(conn: Connection, today: date, cfg: Row) -> dict[tuple[str, int], Row
 def place(planner: Planner, blocks: list[Row], today: date, need: dict[tuple[str, int], Row], cfg: Row) -> list[Row]:
     """Holds in open time for each day the plan covers that is not yet released; each is taken out of `blocks`."""
     holds: list[Row] = []
+    planner.holds_wanted = {}  # per kind: holds the demand asked for, placed or not (no open stretch long enough)
     first = today + timedelta(days=cfg["release_days"] + 1)  # days before this are released already
     by_day: dict[tuple[date, str], list[Row]] = {}
     for b in blocks:
@@ -105,6 +106,7 @@ def place(planner: Planner, blocks: list[Row], today: date, need: dict[tuple[str
         for d in sorted({b["date"] for b in blocks}):
             if d < first or d.weekday() != wd:
                 continue
+            planner.holds_wanted[kind] = planner.holds_wanted.get(kind, 0) + n["holds"]
             col = by_day.get((d, n["column"]), [])
             budget = cfg["max_share_of_open"] * sum(b["minutes"] for b in col)
             used = 0

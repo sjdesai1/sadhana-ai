@@ -21,10 +21,12 @@ import numpy as np
 import pandas as pd
 from sqlalchemy import Connection, insert, text
 
-from sadhana.agents import desk, uplift
+from sadhana.agents import desk, reply_signal, uplift
+from sadhana.config import settings as app_settings
 from sadhana.data.schema import messages, outreach_targets
 from sadhana.messaging.policy import Policy
 from sadhana.messaging.templates import language_code, render
+from sadhana.optimizer import reminders
 
 Row = dict[str, Any]
 
@@ -119,7 +121,7 @@ class OutreachAgent:
         )
         # reminders by risk: who gets a confirmation text on which day, and who gets a desk call the day before
         self.reminders = q(
-            "SELECT appt_id, patient_id, date, start, tier, text_on, call_on FROM reminder_plan "
+            "SELECT appt_id, patient_id, date, start, tier, p_missed, text_on, call_on, call_cut FROM reminder_plan "
             "WHERE tier <> 'reliable' ORDER BY text_on, p_missed DESC, appt_id"
         )
         self.next_best = q(
@@ -325,17 +327,16 @@ class OutreachAgent:
         return targets
 
     def _day_before_calls(self, day: date) -> None:
-        """Likely no-shows who have not confirmed by the day before get a front desk call (never the holdout)."""
+        """The day before, a texted visit with no reply is rescored (no reply makes a miss more likely); likely
+        no-shows, and visits whose raised chance reaches that tier, get a front desk call. Never the holdout."""
         if not len(self.reminders):
             return
         due = self.reminders[self.reminders["call_on"].eq(day) & (self.reminders["date"] > day)]
         if due.empty:
             return
         office_id = self.office["office_id"]
-        confirmed = {
-            r[0].removeprefix("Confirmed visit ")
-            for r in self.conn.execute(text("SELECT summary FROM desk_tasks WHERE summary LIKE 'Confirmed visit %'"))
-        }
+        confirmed = reply_signal.confirmed(self.conn)
+        signal = reply_signal.ratio(self.conn, day, reminders.load_settings(app_settings.configs_dir)["no_reply"])
         cancelled = {
             r[0]
             for r in self.conn.execute(text("SELECT appt_id FROM pending_bookings WHERE kind = 'cancel' AND appt_id "
@@ -346,9 +347,12 @@ class OutreachAgent:
                 continue
             if in_holdout(office_id, r.patient_id, "confirm", self.s["holdout_share"]):
                 continue
+            raised = reply_signal.adjust(float(r.p_missed), signal["ratio"])
+            if r.tier != "high" and raised < float(r.call_cut):
+                continue
             desk.add(self.conn, office_id, self.s, "call", r.patient_id,
-                     f"Call to confirm tomorrow's visit at {r.start} (likely to miss; no reply to the text)", day,
-                     r.patient_id, f"remind-{r.appt_id}")  # fmt: skip
+                     f"Call to confirm tomorrow's visit at {r.start} (no reply to the text; {raised:.0%} chance of "
+                     "missing)", day, r.patient_id, f"remind-{r.appt_id}")  # fmt: skip
 
 
 def approve(conn: Connection, office: Row, settings: Row, task_id: int, day: date) -> Row:

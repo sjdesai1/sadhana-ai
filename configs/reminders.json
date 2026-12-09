@@ -1,12 +1,18 @@
 {
-  "note": "Reminders by risk, from each booked visit's missed-visit score against the office's average: reliable patients get the office's own reminder only; usual ones one confirmation text two days before; likely no-shows a text three days before and a desk call the day before if they have not replied",
+  "note": "Reminders by risk, from where each booked visit's missed-visit score ranks in the office: the lowest 30% (reliable) get the office's own reminder only; most get one confirmation text two days before; the top 10% (likely no-shows, at least 5%) a text three days before and a desk call the day before if they have not replied",
   "enabled": true,
-  "reliable_vs_average": 0.6,
-  "high_vs_average": 1.5,
   "high_floor": 0.05,
   "text_days_before": {
     "usual": 2,
     "high": 3
   },
-  "call_days_before": 1
+  "call_days_before": 1,
+  "reliable_share": 0.3,
+  "high_share": 0.1,
+  "no_reply": {
+    "prior_ratio": 2.0,
+    "prior_weight": 50,
+    "min_known": 100,
+    "note": "A visit with no reply to its confirmation text the day before: missed-visit chance raised by the measured ratio (no-reply miss rate over the miss rate of all texted visits), shrunk toward an assumed 2x until 100 outcomes are known. A desk call follows when the raised chance reaches the likely-to-miss tier"
+  }
 }

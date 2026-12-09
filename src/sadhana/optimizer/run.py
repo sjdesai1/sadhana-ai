@@ -194,9 +194,10 @@ def plan_office(engine: Engine, office_id: str, today: date) -> PlanResult:
         office_id, today, len(blocks), sum(b["minutes"] for b in blocks) / 60, fills, risky,
         extra, first_come, sorted(rates.flagged()), dict(planner.cfg["outreach_lift"]), planner.lift_source,
     )  # fmt: skip
+    wanted = getattr(planner, "holds_wanted", {})
     result.holds = {
-        k: {"holds": sum(h["kind"] == k for h in kept), "hours": round(sum(h["minutes"] for h in kept if h["kind"] == k)
-                                                                        / 60, 1)}
+        k: {"holds": sum(h["kind"] == k for h in kept), "wanted": wanted.get(k, 0),
+            "hours": round(sum(h["minutes"] for h in kept if h["kind"] == k) / 60, 1)}
         for k in hcfg["kinds"]
     }  # fmt: skip
     moved = [w for w in windows if w["reason"] == "new_year"]

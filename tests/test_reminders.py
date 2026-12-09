@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 from sqlalchemy import text
 
+from sadhana.agents import reply_signal
 from sadhana.agents.outreach import in_holdout
 from sadhana.agents.run import OUTREACH_TABLES, run_outreach
 from sadhana.config import settings
@@ -37,7 +38,8 @@ def test_tiers_and_send_days() -> None:
     rows = {r["appt_id"]: r for r in reminders.build(booked, {"a": 0.01, "b": 0.12, "c": 0.3, "d": 0.3}, today, cfg,
                                                        SEND)}  # fmt: skip
     assert rows["a"]["tier"] == "reliable" and rows["a"]["text_on"] is None and rows["a"]["call_on"] is None
-    assert rows["b"]["tier"] == "usual" and rows["b"]["text_on"] == date(2026, 11, 7) and rows["b"]["call_on"] is None
+    assert rows["b"]["tier"] == "usual" and rows["b"]["text_on"] == date(2026, 11, 7)
+    assert rows["b"]["call_on"] == date(2026, 11, 9)  # a day-before check: a call only if no reply raises the chance
     assert rows["c"]["tier"] == "high" and rows["c"]["text_on"] == date(2026, 11, 7)  # Saturday, not Sunday the 8th
     assert rows["c"]["call_on"] == date(2026, 11, 9)
     assert rows["d"]["text_on"] is None and rows["d"]["call_on"] is None  # tomorrow: too late for either
@@ -66,7 +68,7 @@ def test_every_scored_visit_has_a_tier(engine, pilot) -> None:
     for r in rows:
         if r["tier"] == "reliable":
             assert r["text_on"] is None and r["call_on"] is None
-        assert r["call_on"] is None or r["tier"] == "high"
+        assert r["call_on"] is None or (r["text_on"] is not None and r["call_on"] > r["text_on"])
         if r["text_on"] is not None:
             assert r["text_on"] < r["date"]
 
@@ -85,6 +87,14 @@ def test_confirmations_follow_the_plan(engine, pilot) -> None:
         r = plan[ref]
         assert r["tier"] != "reliable" and (day == r["text_on"] or (day == first and r["text_on"] < first))
     share = 0.2
+    with office_session(engine, OFFICE) as conn:
+        confirmed = reply_signal.confirmed(conn)
     for pid, ref, day in calls:
-        r = plan[ref.removeprefix("remind-")]
-        assert r["tier"] == "high" and day == r["call_on"] and not in_holdout(OFFICE, pid, "confirm", share)
+        appt = ref.removeprefix("remind-")
+        r = plan[appt]
+        assert r["tier"] != "reliable" and day == r["call_on"] and appt not in confirmed
+        assert not in_holdout(OFFICE, pid, "confirm", share)
+
+
+def test_no_reply_raises_the_chance() -> None:
+    assert reply_signal.adjust(0.1, 2.0) == pytest.approx(0.2) and reply_signal.adjust(0.6, 2.0) == 0.95

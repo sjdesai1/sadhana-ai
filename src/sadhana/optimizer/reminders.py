@@ -1,13 +1,18 @@
 """Reminders by risk: more for visits likely to be missed, fewer for reliable patients.
 
-Every booked visit in the plan's two weeks gets a tier from its missed-visit score, relative to the office's own
-average (a fixed cut-off flags almost nobody where missed visits are rare):
+Every booked visit in the plan's two weeks gets a tier from where its missed-visit score ranks among the office's
+booked visits (a weak model bunches its scores near the average, so cut-offs relative to the average put almost
+everyone in the middle; the ranking still separates them):
 
-- Reliable (under 0.6 times the average): the office's own reminder only. No extra text: it would not change much,
-  and it would use up the patient's weekly message cap that outreach could use
+- Reliable (the lowest 30%): the office's own reminder only. No extra text: it would not change much, and it
+  would use up the patient's weekly message cap that outreach could use
 - Usual: one confirmation text two days before ("reply C to confirm or R to reschedule")
-- Likely to miss (1.5 times the average or more, and at least 5%): a confirmation text three days before, and if
-  there is no reply by the day before, a front desk call
+- Likely to miss (the top 10%, and at least a 5% chance): a confirmation text three days before, and if there is
+  no reply by the day before, a front desk call
+
+The day before, every texted visit with no reply is rescored (agents.reply_signal: no reply makes a miss more
+likely, by a ratio measured on the office's own confirmations). A usual visit whose raised chance reaches the
+likely-to-miss tier gets the desk call too.
 
 Texts and calls land on send days only (moved earlier when the day falls on one the office does not send). The
 confirmation is the same holdout-measured message as before; patients in the holdout group get no text and no call.
@@ -40,12 +45,12 @@ def _send_day(d: date, send_days: list[str]) -> date:
 
 
 def build(booked: pd.DataFrame, missed: dict[str, float], today: date, cfg: Row, send_days: list[str]) -> list[Row]:
-    scored = [missed[a] for a in booked["appt_id"] if a in missed]
+    scored = sorted(missed[a] for a in booked["appt_id"] if a in missed)
     if not scored:
         return []
-    average = sum(scored) / len(scored)
-    high_cut = max(cfg["high_floor"], cfg["high_vs_average"] * average)
-    low_cut = cfg["reliable_vs_average"] * average
+    # the office's own ranking: a weak model bunches its scores near the average, but still ranks people usefully
+    low_cut = scored[int(len(scored) * cfg["reliable_share"])] if len(scored) > 1 else -1.0
+    high_cut = max(cfg["high_floor"], scored[min(len(scored) - 1, int(len(scored) * (1 - cfg["high_share"])))])
     out = []
     for r in booked.sort_values(["date", "start", "appt_id"]).itertuples():
         p = missed.get(r.appt_id)
@@ -58,12 +63,13 @@ def build(booked: pd.DataFrame, missed: dict[str, float], today: date, cfg: Row,
                           today + timedelta(days=1))  # fmt: skip
             if text_on >= r.date:
                 text_on = None  # too late to text ahead of the visit
-        if tier == "high":
+        if text_on is not None:  # the day before: no reply raises the chance; a call if it reaches the top tier
             call_on = _send_day(r.date - timedelta(days=cfg["call_days_before"]), send_days)
-            if call_on <= today:
+            if call_on <= today or call_on <= text_on:
                 call_on = None
         out.append({"appt_id": r.appt_id, "patient_id": r.patient_id, "date": r.date, "start": r.start,
-                    "tier": tier, "p_missed": round(p, 4), "text_on": text_on, "call_on": call_on})  # fmt: skip
+                    "tier": tier, "p_missed": round(p, 4), "text_on": text_on, "call_on": call_on,
+                    "call_cut": round(high_cut, 4)})  # fmt: skip
     return out
 
 
@@ -76,4 +82,4 @@ def save(conn: Connection, office_id: str, rows: list[Row]) -> None:
 def summary(rows: list[Row]) -> Row:
     tiers = {t: sum(r["tier"] == t for r in rows) for t in ("reliable", "usual", "high")}
     return {**tiers, "texts": sum(r["text_on"] is not None for r in rows),
-            "calls": sum(r["call_on"] is not None for r in rows)}  # fmt: skip
+            "day_before_checks": sum(r["call_on"] is not None for r in rows)}  # fmt: skip
