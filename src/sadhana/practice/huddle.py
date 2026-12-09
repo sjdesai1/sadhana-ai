@@ -29,6 +29,7 @@ from typing import Any
 from sqlalchemy import Connection, text
 
 from sadhana.data.queries import office_fees
+from sadhana.practice import exams
 
 Row = dict[str, Any]
 
@@ -226,6 +227,8 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
         "left_unbooked": left_unbooked(conn, day, fees, cfg),
         # time kept back for emergencies and new patients, released yesterday: open for the desk to give anyone
         "released_holds": _released_holds(conn, day),
+        # which doctor checks each cleaning patient, and when, so the exam fits inside the cleaning
+        "exams": exams.route(conn, office, day, configs_dir, cfg),
     }
 
 
@@ -334,6 +337,21 @@ def render(h: Row, office_name: str) -> str:
         or "<li>Everyone left with a next visit booked.</li>"
     )
     rows = "".join(li(v) for v in h["visits"] if v["flags"])
+    ex = h.get("exams") or {"exams": [], "conflicts": [], "wait_minutes": 0, "usual_way_wait_minutes": 0}
+    exam_rows = "".join(
+        f"<tr><td>{escape(x['start'])}</td><td>{escape(x['doctor'])}</td><td>{escape(x['hygienist'])}</td>"
+        f"<td>{escape(x['patient_id'])}</td><td>{escape(x['code'])}, {x['minutes']} min"
+        f"{', ' + str(x['wait']) + ' min after the cleaning' if x['wait'] else ''}</td></tr>"
+        for x in ex["exams"]
+    )
+    exam_conflicts = (
+        "".join(
+            f"<li>{escape(x['patient_id'])} with {escape(x['hygienist'])}, ends {escape(x['visit_end'])}: "
+            f"{escape(x['note'])}</li>"
+            for x in ex["conflicts"]
+        )
+        or "<li>None.</li>"
+    )
     kinds = {"emergency": "emergencies", "new_patient": "new patients"}
     held = (
         "".join(f"<li>{escape(r['start'])} with {escape(r['provider_id'])}, {r['minutes']} min (kept for "
@@ -354,6 +372,11 @@ text-align:left}}ul{{margin:0;padding-left:16px}}.at_risk,.balance{{color:#9a341
 <table><tr><th>Time</th><th>Provider</th><th>Patient</th><th>Booked</th><th>Needs</th></tr>{rows}</table>
 <h2>Left without a next visit ({h["left_unbooked"][0]["visit_date"] if h["left_unbooked"] else "last day"})</h2>
 <ul>{left}</ul>
+<h2>Doctor exams in hygiene</h2>
+<p>{len(ex["exams"])} exams planned; patients wait {ex["wait_minutes"]} minutes in all after their cleanings
+({ex["usual_way_wait_minutes"]} if the doctor is called when each cleaning ends).</p>
+<table><tr><th>Time</th><th>Doctor</th><th>Hygienist</th><th>Patient</th><th>Exam</th></tr>{exam_rows}</table>
+<p>Conflicts:</p><ul>{exam_conflicts}</ul>
 <h2>Released holds: open for anyone today</h2>
 <ul>{held}</ul>
 <p style="color:#555">For the office team. Patient names are in the PMS; nothing here is sent to patients.</p>

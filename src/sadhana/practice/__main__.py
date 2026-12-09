@@ -46,6 +46,10 @@ def main() -> None:
               f"cosmetic {c['cosmetic']}, same-day {c['same_day']}")  # fmt: skip
         print(f"  left last day without a next visit: {len(h['left_unbooked'])}")
         print(f"  holds released for today (emergencies, new patients): {len(h['released_holds'])}")
+        ex = h["exams"]
+        print(f"  exams: {len(ex['exams'])} planned, {len(ex['conflicts'])} conflicts; patients wait "
+              f"{ex['wait_minutes']} min after cleanings ({ex['usual_way_wait_minutes']} if the doctor is called "
+              "at the end)")  # fmt: skip
         print(f"  sheet: {out}")
 
 

@@ -27,10 +27,12 @@
     "new_year_days": 21,
     "cleaning_due_days": 183,
     "usual_days": 90,
-    "note": "Morning huddle flags: missed-visit chance at least 1.5x the office's average (and at least 5%), churn risk of 60% or more, a family balance of $25 or more, insurance re-check in the first three weeks of January. Cosmetic: opted-in adults in the top fifth of the cosmetic interest model with nothing cosmetic on the chart, for the dentist",
+    "note": "Morning huddle flags: missed-visit chance at least 1.5x the office's average (and at least 5%), churn risk of 60% or more, a family balance of $25 or more, insurance re-check in the first three weeks of January. Cosmetic: opted-in adults in the top fifth of the cosmetic interest model with nothing cosmetic on the chart, for the dentist. Exams: each cleaning's exam planned with the doctor free in its last 20 minutes; a wait over 10 minutes is a conflict",
     "miss_risk_vs_average": 1.5,
     "miss_risk_floor": 0.05,
-    "cosmetic_top_share": 0.2
+    "cosmetic_top_share": 0.2,
+    "exam_window_minutes": 20,
+    "conflict_wait_minutes": 10
   },
   "digest": {
     "compare_weeks": 4,
