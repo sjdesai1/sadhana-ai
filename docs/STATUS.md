@@ -75,7 +75,7 @@ Stage 1, before demo mode (product v1). Each item adds its own scorecard checks 
 16. Done (docs/26_m23_holds.md): Emergency and new-patient slot holds, released the day before
 17. Done (docs/27_m24_reminders.md): Reminders by risk: more for likely no-shows, fewer for reliable patients
 18. Done (docs/28_m25_exam_routing.md): Doctor exam routing during hygiene visits
-19. Reason codes: every suggestion shows its top reasons in plain words
+19. Done (docs/30_m27_reason_codes.md): Reason codes: every suggestion shows its top reasons in plain words
 20. Done (docs/29_m26_rebooking_realism.md): Closure rebooking: a storm closure rebooks everyone affected in one go, and a provider out sick
 21. Win-back for lapsed patients: no visit in 18 months or more, a "come back in" cleaning campaign with its own
     holdout and measured lift, ranked by lifetime value; patients the office marked as gone are never contacted
@@ -123,6 +123,8 @@ Hidden test offices: see `docs/03_m2_simulator.md`, part 5.
 - Vertical-neutral naming (customer, resource, optional payer) before adding a second vertical
 - Office configs' `active_patients` now means patients on file at the start; rename when convenient
 - Small offices: pool model training across offices (pooled priors) so a solo office borrows strength
+- Open since the realism work (docs/29_m26_rebooking_realism.md): the hidden UES boutique office fails its
+  missed-visit, lapse-ranking and forecast checks; to be studied on a small-office demo scenario, not on it
 - Vertical order and pricing: `docs/strategy/roadmap.md`. Reservation-based restaurants and ticketing stay parked
   (platform lock-in); POS-based restaurants, bars and retail come after the appointment verticals
 - Messaging after a text STOP: email only for visit confirmations (decision 0011); review with counsel before

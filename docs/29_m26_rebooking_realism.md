@@ -63,3 +63,25 @@ yet count them, which matters only once the confirmation holdout is large enough
   pilot the arms were equal on the hidden chance of booking (13.4% held out, 14.0% contacted), every target had one
   result, and no target was counted twice; the holdout simply came in low (7.6% against 13.4%), 3.15 standard errors
   out. The product still reports the 95% interval
+
+## Office-side cancellations
+
+- One detector (`features.office_cancelled`): three or more of one provider's visits cancelled that same morning,
+  as practice software shows a sick day or a storm closure
+- Forecast: the show rate counts hours lost to a provider out or a closure, not only no-shows and late
+  cancellations, so an office with sick days is not expected to fill more than it does. The backtest's
+  unplanned-out weeks use the same detector
+
+## Open: the hidden boutique office
+
+After sick days and the rest of this realism went in, the hidden UES boutique office fails its missed-visit model
+(AUC 0.52 against 0.55), recall ranking of who lapses (0.58 against 0.60) and forecast (weekly 14%, quarter 12%).
+The other two hidden offices and every demo office and scenario pass.
+
+- Under ADR 0008 the fix cannot come from looking inside that office or toggling simulator settings against it
+- Tried, from reasoning true of any office: leaving office-side cancellations out of the patient's cancellations
+  and rebookings in the models. The boutique did not move (0.524 to 0.524) and the hidden Bronx office's
+  missed-visit AUC slipped under its test's bar (0.60 to 0.599), so the change came out again
+- Next: a demo scenario of a small, high-fee office built from what such offices are like in general (one
+  dentist, one hygienist, long visits, few patients), not from the hidden office, to study where small offices
+  break under sick days

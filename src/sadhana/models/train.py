@@ -13,6 +13,7 @@ past, early-stop on the next stretch, test on the latest), then used to score wh
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -26,6 +27,7 @@ from xgboost import XGBClassifier
 
 from sadhana.benefits.rules import add_months
 from sadhana.models import features as F
+from sadhana.models import reasons as R
 
 VERSION = "1"
 PARAMS = {
@@ -79,6 +81,25 @@ class Predictor:
             return np.array([])
         return 1 / (1 + np.exp(-(self.a * _logit(self._raw(rows)) + self.b)))
 
+    def scored(self, rows: pd.DataFrame, entity: str, toward: int | None = None) -> pd.DataFrame:
+        """entity_id, patient_id, score and its top reasons in plain words (JSON lists) for the rows scored tonight,
+        with the direction they explain (+1 up, -1 down; `toward=None`: whichever way each score sits). The
+        adjustment above only rescales the score (its slope is kept positive), so the inputs pushing it up or down
+        are the trees' own."""
+        if toward is None:
+            words, used = R.explain_either_way(self.clf, rows, self.feats)
+        else:
+            words, used = R.explain(self.clf, rows, self.feats, toward), [toward] * len(rows)
+        return pd.DataFrame(
+            {
+                "entity_id": rows[entity].to_numpy(),
+                "patient_id": rows["patient_id"].to_numpy(),
+                "score": self(rows),
+                "reasons": [json.dumps(w) for w in words],
+                "reasons_toward": used,
+            }
+        )
+
 
 def _logit(p: np.ndarray) -> np.ndarray:
     p = np.clip(p, 1e-6, 1 - 1e-6)
@@ -97,7 +118,7 @@ class ModelResult:
     log_loss: float
     calibration_error: float  # mean gap between predicted and observed rates across ten bins
     top_features: list[tuple[str, float]]
-    scores: pd.DataFrame = field(repr=False)  # entity_id, patient_id, score
+    scores: pd.DataFrame = field(repr=False)  # entity_id, patient_id, score, reasons (plain words), reasons_toward
     test_scores: pd.DataFrame = field(default_factory=pd.DataFrame, repr=False)  # held-out rows, for grading
     in_use: bool = True  # False: trained and graded, but too weak at this office to put in front of anyone
 
@@ -165,13 +186,7 @@ def train_missed_visit(data: dict[str, pd.DataFrame], today: date, ctx: dict | N
     valid_from = pd.Timestamp(add_months(today, -6))
     clf, result = _fit_and_test("missed_visit", labeled, "date", "missed", F.MISSED_FEATURES, test_from, valid_from)
     upcoming = rows[rows["status"].eq("scheduled") & (rows["date"] >= t)]
-    result.scores = pd.DataFrame(
-        {
-            "entity_id": upcoming["appt_id"].to_numpy(),
-            "patient_id": upcoming["patient_id"].to_numpy(),
-            "score": clf(upcoming),
-        }
-    )
+    result.scores = clf.scored(upcoming, "appt_id")  # why the chance of missing is high (or low)
     return result
 
 
@@ -194,13 +209,7 @@ def train_recall_self_book(data: dict[str, pd.DataFrame], today: date, ctx: dict
         "recall_self_book", labeled, "snapshot", "booked", F.RECALL_FEATURES, test_from, valid_from
     )
     now = rows[rows["snapshot"].eq(pd.Timestamp(today))]
-    result.scores = pd.DataFrame(
-        {
-            "entity_id": now["patient_id"].to_numpy(),
-            "patient_id": now["patient_id"].to_numpy(),
-            "score": clf(now),
-        }
-    )
+    result.scores = clf.scored(now, "patient_id")  # why they are unlikely (or likely) to book on their own
     return result
 
 
@@ -226,13 +235,7 @@ def train_treatment_accept(data: dict[str, pd.DataFrame], today: date, ctx: dict
         recalibrate=True,
     )
     open_items = rows[rows["status"].isin(F.OPEN_STATUSES)]
-    result.scores = pd.DataFrame(
-        {
-            "entity_id": open_items["plan_id"].to_numpy(),
-            "patient_id": open_items["patient_id"].to_numpy(),
-            "score": clf(open_items),
-        }
-    )
+    result.scores = clf.scored(open_items, "plan_id")  # what points to a yes, or holds it back
     return result
 
 
@@ -258,9 +261,7 @@ def train_churn(data: dict[str, pd.DataFrame], today: date, ctx: dict | None = N
         {"patient_id": test["patient_id"].to_numpy(), "snapshot": test["snapshot"].to_numpy(), "score": model(test)}
     )
     now = rows[rows["snapshot"].eq(pd.Timestamp(today))]
-    result.scores = pd.DataFrame(
-        {"entity_id": now["patient_id"].to_numpy(), "patient_id": now["patient_id"].to_numpy(), "score": model(now)}
-    )
+    result.scores = model.scored(now, "patient_id")  # why they are likely (or unlikely) to leave
     return result
 
 
@@ -288,18 +289,23 @@ def train_cosmetic_interest(data: dict[str, pd.DataFrame], today: date, ctx: dic
     if min(int(y.sum()), int(len(y) - y.sum())) < COSMETIC_MIN["each_class"]:
         return None
     x = rows[F.COSMETIC_FEATURES]
-    oof, gain = np.zeros(len(rows)), {}
+    oof, gain, why, way = np.zeros(len(rows)), {}, [""] * len(rows), [1] * len(rows)
     for fit, held in StratifiedKFold(5, shuffle=True, random_state=42).split(x, y):
         clf = XGBClassifier(**COSMETIC_PARAMS)
         clf.fit(x.iloc[fit], y[fit], verbose=False)
         oof[held] = clf.predict_proba(x.iloc[held])[:, 1]
+        # each patient's reasons come from the model that scored them, the one that never saw them
+        words, used = R.explain_either_way(clf, x.iloc[held], F.COSMETIC_FEATURES)
+        for i, w, u in zip(held, words, used, strict=True):
+            why[i], way[i] = json.dumps(w), u
         for k, v in clf.get_booster().get_score(importance_type="gain").items():
             gain[k] = gain.get(k, 0.0) + v
     obs, pred = calibration_curve(y, oof, n_bins=10, strategy="quantile")
     total = sum(gain.values()) or 1.0
     scores = pd.DataFrame(
-        {"entity_id": rows["patient_id"].to_numpy(), "patient_id": rows["patient_id"].to_numpy(), "score": oof}
-    )
+        {"entity_id": rows["patient_id"].to_numpy(), "patient_id": rows["patient_id"].to_numpy(), "score": oof,
+         "reasons": why, "reasons_toward": way}
+    )  # fmt: skip
     auc = float(roc_auc_score(y, oof))
     in_use = auc >= COSMETIC_MIN["auc"]
     if not in_use:

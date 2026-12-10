@@ -39,6 +39,8 @@
     "uplift.trusted_truth_spearman_min": [">=", 0.1],
     "uplift.trusted_gain_vs_usual_min": [">=", 1.0],
     "models.protected_inputs": ["==", 0],
+    "reasons.share_of_scores_with_reasons_min": [">=", 0.95],
+    "reasons.raw_names_shown": ["==", 0],
     "optimizer.plan_vs_first_come": [">=", 1.5],
     "optimizer.double_bookings": ["==", 0],
     "optimizer.offers_in_holds": ["==", 0],

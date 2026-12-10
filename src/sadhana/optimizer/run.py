@@ -75,9 +75,11 @@ class PlanResult:
 
 def _scores(conn: Connection, model: str) -> pd.DataFrame:
     rows = conn.execute(
-        text("SELECT entity_id, patient_id, score FROM scores WHERE model = :m ORDER BY entity_id"), {"m": model}
-    ).all()
-    return pd.DataFrame(rows, columns=["entity_id", "patient_id", "score"]).astype({"score": float})
+        text("SELECT entity_id, patient_id, score, coalesce(reasons, '[]'), coalesce(reasons_toward, 1) "
+             "FROM scores WHERE model = :m ORDER BY entity_id"), {"m": model},
+    ).all()  # fmt: skip
+    cols = ["entity_id", "patient_id", "score", "reasons", "reasons_toward"]
+    return pd.DataFrame(rows, columns=cols).astype({"score": float})
 
 
 def gather(conn: Connection, today: date, end: date) -> dict[str, Any]:

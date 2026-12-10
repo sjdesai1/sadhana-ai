@@ -42,14 +42,14 @@ def test_nobody_is_over_messaged_or_messaged_after_stop(engine, pilot) -> None:
         per_day = conn.execute(
             text(
                 "SELECT max(n) FROM (SELECT contact_id, sent_on, count(*) n FROM messages WHERE kind <> 'reply' "
-                "GROUP BY 1, 2) x"
+                "AND kind <> 'rebook' GROUP BY 1, 2) x"  # moving a cancelled visit is not outreach (uncapped)
             )
         ).scalar()
         weekly = conn.execute(
             text(
                 "SELECT max(n) FROM (SELECT a.contact_id, a.sent_on, count(*) n FROM messages a JOIN messages b "
                 "ON a.contact_id = b.contact_id AND b.sent_on > a.sent_on - 7 AND b.sent_on <= a.sent_on "
-                "WHERE a.kind <> 'reply' AND b.kind <> 'reply' GROUP BY 1, 2) x"
+                "WHERE a.kind NOT IN ('reply', 'rebook') AND b.kind NOT IN ('reply', 'rebook') GROUP BY 1, 2) x"
             )
         ).scalar()
         after_stop = conn.execute(

@@ -277,6 +277,8 @@ scores = Table(  # written by the nightly models, not by the sync
     Column("entity_id", String(16), primary_key=True),  # appointment or patient, depending on the model
     Column("patient_id", String(16), index=True),
     Column("score", Numeric(6, 4), nullable=False),
+    Column("reasons", Text),  # JSON list of the top reasons in plain words, for staff and the dentist only
+    Column("reasons_toward", Integer),  # +1: why the score is high; -1: why it is low
     Column("model_version", String(16)),
     Column("scored_at", DateTime(timezone=True), server_default=func.now()),
 )

@@ -31,6 +31,7 @@ from sadhana.config import settings
 from sadhana.data.db import office_session
 from sadhana.data.schema import plan_90
 from sadhana.economics import observed
+from sadhana.models.features import office_cancelled
 from sadhana.office_calendar import Calendar, holidays
 from sadhana.optimizer.plan import Planner
 
@@ -66,6 +67,8 @@ class Forecaster:
 
     def __init__(self, appts: pd.DataFrame, cal: Calendar, cfg: Row) -> None:
         self.a, self.cal, self.cfg = appts, cal, cfg
+        if "office_cancel" not in appts:
+            appts["office_cancel"] = office_cancelled(appts)
         self.done = appts[appts["status"] == "completed"].groupby(["week", "column"])["hours"].sum()
         self._cap: dict[tuple[date, str], float] = {}
 
@@ -86,6 +89,7 @@ class Forecaster:
         past = a[(a["date"] <= as_of) & (a["date"] > since) & (a["column"] == column)]
         kept = past.loc[past["status"] == "completed", "hours"].sum()
         due = past.loc[past["status"].isin(("completed", "no_show", "late_cancel")), "hours"].sum()
+        due += past.loc[past["office_cancel"], "hours"].sum()  # on the books, lost to a provider out or a closure
         return float(kept / due) if due else 0.85
 
     def trailing_share(self, as_of: date, column: str) -> float:
@@ -98,14 +102,12 @@ class Forecaster:
                 shares.append(self.done.get((wk, column), 0.0) / cap)
         return float(np.mean(shares)) if shares else 0.0
 
-    def unplanned_out(self, column: str, min_visits: int = 3) -> set[date]:
+    def unplanned_out(self, column: str) -> set[date]:
         """Weeks with a day a provider in this column was out unplanned (sick, a storm closure): three or more of
         their visits cancelled that same morning, as the practice software shows it. No forecast sees these coming;
         the product hears of them the morning of (rebooking) and the plan updates."""
         a = self.a
-        same = a[(a["status"] == "cancelled") & (a["status_on"] == a["date"]) & (a["column"] == column)]
-        n = same.groupby(["date", "provider_id"]).size()
-        return {_week(d) for (d, _), k in n.items() if k >= min_visits}
+        return set(a.loc[a["office_cancel"] & (a["column"] == column), "week"])
 
     def weeks(self, as_of: date) -> list[date]:
         """The next full weeks, starting the Monday after `as_of`."""

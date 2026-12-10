@@ -46,6 +46,9 @@ def office_context(office: dict, today: date, payers: set[str]) -> dict:
     }
 
 
+SCORE_COLUMNS = ["entity_id", "patient_id", "score", "reasons", "reasons_toward"]
+
+
 def run_office(engine: Engine, office_id: str, today: date) -> list[ModelResult]:
     with engine.begin() as conn:
         setup_office(conn, office_id)  # makes sure newer tables exist for offices synced before they did
@@ -72,9 +75,11 @@ def run_office(engine: Engine, office_id: str, today: date) -> list[ModelResult]
                     "entity_id": e,
                     "patient_id": p,
                     "score": round(float(s), 4),
+                    "reasons": why,
+                    "reasons_toward": int(toward),
                     "model_version": r.version,
                 }
-                for e, p, s in r.scores.itertuples(index=False)
+                for e, p, s, why, toward in r.scores[SCORE_COLUMNS].itertuples(index=False)
             ]
             if rows:
                 conn.execute(insert(scores), rows)
