@@ -75,7 +75,7 @@ Stage 1, before demo mode (product v1). Each item adds its own scorecard checks 
 16. Done (docs/26_m23_holds.md): Emergency and new-patient slot holds, released the day before
 17. Done (docs/27_m24_reminders.md): Reminders by risk: more for likely no-shows, fewer for reliable patients
 18. Done (docs/28_m25_exam_routing.md): Doctor exam routing during hygiene visits
-19. Reason codes: every suggestion shows its top reasons in plain words
+19. Done (docs/30_m27_reason_codes.md): Reason codes: every suggestion shows its top reasons in plain words
 20. Done (docs/29_m26_rebooking_realism.md): Closure rebooking: a storm closure rebooks everyone affected in one go, and a provider out sick
 21. Win-back for lapsed patients: no visit in 18 months or more, a "come back in" cleaning campaign with its own
     holdout and measured lift, ranked by lifetime value; patients the office marked as gone are never contacted

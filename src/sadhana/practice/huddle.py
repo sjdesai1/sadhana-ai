@@ -66,6 +66,7 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
         r["entity_id"]: float(r["score"])
         for r in _rows(conn, "SELECT entity_id, score FROM scores WHERE model = 'missed_visit'")
     }
+    reasons = _reasons(conn, ("missed_visit", "churn", "cosmetic_interest"))  # the models' own top reasons
     # at risk: well above this office's own average chance of a missed visit (a fixed cut-off flags almost nobody
     # where missed visits are rare, and almost everybody where they are common)
     average = sum(miss.values()) / len(miss) if miss else 0.0
@@ -144,13 +145,17 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
     # same-day treatment: open time on this day next to the visit, for the patient's diagnosed work, found live
     held = {f.patient_id: {"start": f.start, "code": f.code} for f in same_day_options(conn, office, day, configs_dir)}
     due_now = _due_set(conn, day, cfg, pids)
+
+    def why_of(model: str, entity: str) -> list[str]:
+        return reasons.get((model, entity), [])
+
     out_visits = []
     for v in visits:
         pid, flags = v["patient_id"], []
         if miss_cut and miss.get(v["appt_id"], 0.0) >= miss_cut:
             why = "; no reply to the reminder" if v["appt_id"] in silent else ""
             flags.append({"kind": "at_risk", "text": f"{miss[v['appt_id']]:.0%} chance of missing{why}: confirm by "
-                          "phone"})  # fmt: skip
+                          "phone", "why": why_of("missed_visit", v["appt_id"])})  # fmt: skip
         owed = balances.get(guarantor.get(pid, pid), 0.0)
         if owed >= cfg["balance_min"]:
             flags.append({"kind": "balance", "text": f"collect ${owed:,.0f} at check-in (family's own balance)"})
@@ -177,7 +182,8 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
             flags.append({"kind": "treatment", "text": f"{len(codes)} diagnosed item{'s' if len(codes) > 1 else ''} "
                           f"not booked ({', '.join(codes[:4])}), about ${value:,.0f}: for the dentist"})  # fmt: skip
         if churn.get(pid, 0.0) >= cfg["churn_risk"]:
-            flags.append({"kind": "likely_to_leave", "text": "likely to leave: book the next visit before they go"})
+            flags.append({"kind": "likely_to_leave", "text": "likely to leave: book the next visit before they go",
+                          "why": why_of("churn", pid)})  # fmt: skip
         hh = (people.get(pid) or {}).get("household_id")
         others = due_family.get(hh, 0) - (1 if pid in due_now else 0) if hh else 0
         if others > 0:
@@ -190,7 +196,8 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
             and (people.get(pid) or {}).get("marketing_consent")
         ):
             flags.append({"kind": "cosmetic", "text": "opted in to hear about cosmetic options and likely interested: "
-                          "the dentist may mention them if it fits"})  # fmt: skip
+                          "the dentist may mention them if it fits",
+                          "why": why_of("cosmetic_interest", pid)})  # fmt: skip
         if pid in late:
             flags.append({"kind": "late", "text": f"usually arrives about {late[pid]} minutes late: a quick call "
                           "this morning, or ask them to come early"})  # fmt: skip
@@ -295,6 +302,18 @@ def _released_holds(conn: Connection, day: date) -> list[Row]:
     return holds.released_on(conn, day)
 
 
+def _reasons(conn: Connection, models: tuple[str, ...]) -> dict[tuple[str, str], list[str]]:
+    """(model, entity) to the score's top reasons in plain words, as the nightly models wrote them."""
+    return {
+        (r["model"], r["entity_id"]): json.loads(r["reasons"])
+        for r in _rows(
+            conn,
+            "SELECT model, entity_id, reasons FROM scores WHERE model = ANY(:m) AND reasons IS NOT NULL",
+            {"m": list(models)},
+        )
+    }
+
+
 def cosmetic_codes(configs_dir: Path) -> list[str]:
     return json.loads((configs_dir / "messaging.json").read_text())["cosmetic_codes"]
 
@@ -353,7 +372,12 @@ def render(h: Row, office_name: str) -> str:
     from html import escape
 
     def li(v: Row) -> str:
-        flags = "".join(f"<li class={escape(f['kind'])}>{escape(f['text'])}</li>" for f in v["flags"])
+        flags = "".join(
+            f"<li class={escape(f['kind'])}>{escape(f['text'])}"
+            + (f"<br><small>why: {escape(', '.join(f['why']))}</small>" if f.get("why") else "")
+            + "</li>"
+            for f in v["flags"]
+        )
         return (f"<tr><td>{escape(v['start'])}</td><td>{escape(v['provider_id'])}</td><td>{escape(v['patient_id'])}"
                 f"</td><td>{escape(v['codes'])}</td><td><ul>{flags}</ul></td></tr>")  # fmt: skip
 

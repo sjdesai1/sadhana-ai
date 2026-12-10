@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import operator
+import re
 from dataclasses import asdict, dataclass
 from datetime import date, timedelta
 from pathlib import Path
@@ -184,6 +185,15 @@ def _model_metrics(engine: Engine, label: str, sim: Sim, m: Row) -> None:
             ),
             {"adult": SIM_TODAY.replace(year=SIM_TODAY.year - 18)},
         ).scalar()
+    # reason codes: every score in use carries its top reasons, in words (never a raw input name)
+    shares, raw = [], 0
+    for r in results.values():
+        if r.in_use and len(r.scores):
+            why = r.scores["reasons"].map(json.loads)
+            shares.append(float(why.map(bool).mean()))
+            raw += int(why.map(lambda w: sum(bool(re.search(r"[a-z]_[a-z]|[{}]", x)) for x in w)).sum())
+    m["reasons.share_of_scores_with_reasons_min"] = min(shares) if shares else None
+    m["reasons.raw_names_shown"] = raw
     feats = (F.MISSED_FEATURES + F.RECALL_FEATURES + F.TREATMENT_FEATURES + F.CHURN_FEATURES + F.UPLIFT_FEATURES
              + F.COSMETIC_FEATURES)  # fmt: skip
     m["models.protected_inputs"] = sum(1 for f in feats if any(p in f for p in PROTECTED))

@@ -20,6 +20,7 @@ import pandas as pd
 from scipy.optimize import linear_sum_assignment
 
 from sadhana.economics.engine import build, can_perform, inputs_for
+from sadhana.models import reasons as R
 from sadhana.office_calendar import WINDOWS, Calendar, hhmm, holidays, to_min
 
 Row = dict[str, Any]
@@ -27,6 +28,13 @@ SRP = {"D4341", "D4342", "D4355"}
 ROOT_CANAL = {"D3310", "D3320", "D3330"}
 COSMETIC = {"D9972", "D8090", "D2962"}
 CLEANINGS = {"D1110", "D1120", "D4910"}
+
+
+def _why(lead: str, src: object) -> str:
+    """The model's top reasons for an offer, as '; lead: a, b' (empty when it has none)."""
+    raw = getattr(src, "reasons", src)
+    text_ = R.as_text(raw if isinstance(raw, (str, list)) else None)
+    return f"; {lead}: {text_}" if text_ else ""
 
 
 @dataclass
@@ -180,11 +188,14 @@ class Planner:
                     "patient_id": pid, "plan_id": "", "code": code, "column": "hygiene",
                     "minutes": 45 if code == "D1120" else 60, "priority": "needed",
                     "p_book": float(r.score) + (1 - float(r.score)) * lift["recall"],
-                    "reason": "overdue for a cleaning",
+                    "reason": "overdue for a cleaning" + _why("unlikely to book on their own", r),
                 }
             )  # fmt: skip
         open_items = plan[plan["status"].isin(("proposed", "accepted"))]
         chance = dict(zip(accept["entity_id"], accept["score"], strict=True))
+        none = pd.Series([None] * len(accept), index=accept.index)
+        why = dict(zip(accept["entity_id"], accept.get("reasons", none), strict=True))
+        way = dict(zip(accept["entity_id"], accept.get("reasons_toward", none), strict=True))
         blocked = {
             (r.patient_id, r.tooth) for r in open_items.itertuples() if r.code in ROOT_CANAL or r.code == "D6010"
         }
@@ -204,7 +215,9 @@ class Planner:
                     "minutes": self._minutes(r.code), "priority": r.priority,
                     "p_book": s + (1 - s) * lift["treatment"],
                     "reason": ("urgent " if r.priority == "urgent" else "") + "diagnosed, not booked"
-                    + ("; said yes already" if r.status == "accepted" else ""),
+                    + ("; said yes already" if r.status == "accepted" else "")
+                    + _why("what holds it back" if way.get(r.plan_id) == -1 else "what points to a yes",
+                           why.get(r.plan_id)),
                 }
             )  # fmt: skip
         prior = cfg["office_miss_rate_prior"]
