@@ -11,6 +11,7 @@ Flags per booked visit (for the desk and the clinical team, never sent to patien
 - Family due: others in the household are due for a cleaning with nothing booked
 - Same-day treatment: open time that day next to this visit (found live from the schedule as it stands) for the
   patient's diagnosed work, to offer at check-in
+- Usually late: the patient's check-ins over their last visits run 10 minutes late or more
 - Cosmetic interest: an adult who opted in to hear about cosmetic options, ranked in the office's top fifth by the
   cosmetic interest model, with nothing cosmetic on their chart yet. For the dentist to mention if it fits; never
   a message to the patient
@@ -28,7 +29,9 @@ from typing import Any
 
 from sqlalchemy import Connection, text
 
+from sadhana.agents import desk
 from sadhana.data.queries import office_fees
+from sadhana.practice import exams
 
 Row = dict[str, Any]
 
@@ -68,6 +71,7 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
     average = sum(miss.values()) / len(miss) if miss else 0.0
     miss_cut = max(cfg["miss_risk_floor"], cfg["miss_risk_vs_average"] * average)
     silent = _no_reply(conn, day, configs_dir, miss)  # texted to confirm, no reply: the chance is raised
+    late = _usually_late(conn, day, cfg, pids)
     churn = {
         r["patient_id"]: float(r["churn_risk"])
         for r in _rows(conn, "SELECT patient_id, churn_risk FROM patient_value WHERE patient_id = ANY(:p)", {"p": pids})
@@ -187,6 +191,9 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
         ):
             flags.append({"kind": "cosmetic", "text": "opted in to hear about cosmetic options and likely interested: "
                           "the dentist may mention them if it fits"})  # fmt: skip
+        if pid in late:
+            flags.append({"kind": "late", "text": f"usually arrives about {late[pid]} minutes late: a quick call "
+                          "this morning, or ask them to come early"})  # fmt: skip
         if pid in held:
             flags.append({"kind": "same_day", "text": f"open at {held[pid]['start']} next to this visit for "
                           f"diagnosed work ({held[pid]['code']}): offer it at check-in"})  # fmt: skip
@@ -221,11 +228,16 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
                 "family",
                 "cosmetic",
                 "same_day",
+                "late",
             )
         },  # fmt: skip
         "left_unbooked": left_unbooked(conn, day, fees, cfg),
         # time kept back for emergencies and new patients, released yesterday: open for the desk to give anyone
         "released_holds": _released_holds(conn, day),
+        # the desk's day: calls and follow-ups waiting, against about what today's front desk gets through
+        "desk": {"open": desk.open_work(conn), "capacity": desk.capacity(office, day, _desk_per_person(configs_dir))},
+        # which doctor checks each cleaning patient, and when, so the exam fits inside the cleaning
+        "exams": exams.route(conn, office, day, configs_dir, cfg),
     }
 
 
@@ -242,6 +254,24 @@ def same_day_options(conn: Connection, office: Row, day: date, configs_dir: Path
     planner = Planner(office, configs_dir, day)
     blocks = same_day.day_blocks(planner, g["booked"], day)
     return same_day.offers(planner, g["booked"], blocks, g["plan"], g["accept"], g["patients"], g["miss"], cfg)
+
+
+def _usually_late(conn: Connection, day: date, cfg: Row, pids: list[str]) -> dict[str, int]:
+    """Patients whose median check-in over their last visits is well past the booked start."""
+    rows = conn.execute(
+        text(
+            "SELECT patient_id, percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM arrived - start) / 60), "
+            "count(*) FROM (SELECT patient_id, arrived, start, row_number() OVER (PARTITION BY patient_id ORDER BY "
+            "date DESC) AS n FROM appointments WHERE status = 'completed' AND arrived IS NOT NULL AND date < :d "
+            "AND patient_id = ANY(:p)) x WHERE n <= 6 GROUP BY patient_id"
+        ),
+        {"d": day, "p": pids},
+    ).all()
+    return {p: int(round(float(m))) for p, m, n in rows if n >= cfg["late_min_visits"] and m >= cfg["late_minutes"]}
+
+
+def _desk_per_person(configs_dir: Path) -> int:
+    return json.loads((configs_dir / "practice.json").read_text())["desk"]["tasks_per_person_per_day"]
 
 
 def _no_reply(conn: Connection, day: date, configs_dir: Path, miss: dict[str, float]) -> set[str]:
@@ -334,6 +364,21 @@ def render(h: Row, office_name: str) -> str:
         or "<li>Everyone left with a next visit booked.</li>"
     )
     rows = "".join(li(v) for v in h["visits"] if v["flags"])
+    ex = h.get("exams") or {"exams": [], "conflicts": [], "wait_minutes": 0, "usual_way_wait_minutes": 0}
+    exam_rows = "".join(
+        f"<tr><td>{escape(x['start'])}</td><td>{escape(x['doctor'])}</td><td>{escape(x['hygienist'])}</td>"
+        f"<td>{escape(x['patient_id'])}</td><td>{escape(x['code'])}, {x['minutes']} min"
+        f"{', ' + str(x['wait']) + ' min after the cleaning' if x['wait'] else ''}</td></tr>"
+        for x in ex["exams"]
+    )
+    exam_conflicts = (
+        "".join(
+            f"<li>{escape(x['patient_id'])} with {escape(x['hygienist'])}, ends {escape(x['visit_end'])}: "
+            f"{escape(x['note'])}</li>"
+            for x in ex["conflicts"]
+        )
+        or "<li>None.</li>"
+    )
     kinds = {"emergency": "emergencies", "new_patient": "new patients"}
     held = (
         "".join(f"<li>{escape(r['start'])} with {escape(r['provider_id'])}, {r['minutes']} min (kept for "
@@ -354,6 +399,13 @@ text-align:left}}ul{{margin:0;padding-left:16px}}.at_risk,.balance{{color:#9a341
 <table><tr><th>Time</th><th>Provider</th><th>Patient</th><th>Booked</th><th>Needs</th></tr>{rows}</table>
 <h2>Left without a next visit ({h["left_unbooked"][0]["visit_date"] if h["left_unbooked"] else "last day"})</h2>
 <ul>{left}</ul>
+<h2>Doctor exams in hygiene</h2>
+<p>{len(ex["exams"])} exams planned; patients wait {ex["wait_minutes"]} minutes in all after their cleanings
+({ex["usual_way_wait_minutes"]} if the doctor is called when each cleaning ends).</p>
+<table><tr><th>Time</th><th>Doctor</th><th>Hygienist</th><th>Patient</th><th>Exam</th></tr>{exam_rows}</table>
+<p>Conflicts:</p><ul>{exam_conflicts}</ul>
+<p>Front desk: {h.get("desk", {}).get("open", 0)} calls and follow-ups waiting; today's front desk gets through about
+{h.get("desk", {}).get("capacity", 0)}.</p>
 <h2>Released holds: open for anyone today</h2>
 <ul>{held}</ul>
 <p style="color:#555">For the office team. Patient names are in the PMS; nothing here is sent to patients.</p>

@@ -53,9 +53,15 @@ def test_family_offers_sit_next_to_a_household_members_cleaning(engine, plan) ->
         assert hh[anchor] == hh[f.patient_id] and anchor != f.patient_id
         assert f.patient_id not in future  # nobody already booked is offered more
         assert f.code in ("D1110", "D1120", "D4910") and f.column == "hygiene"
-        same_day = [v for v in visits if v[0] == anchor and v[1] == f.provider_id and v[2].isoformat() == f.date]
-        assert same_day, "with the same hygienist on the same day"
+        same_day = [v for v in visits if v[0] == anchor and v[2].isoformat() == f.date]
+        assert same_day, "on the same day as the household member's visit"
         s, e = to_min(f.start), to_min(f.start) + f.minutes
+        if "side by side" in f.reason:  # another hygienist's chair, starting near the same time
+            assert all(v[1] != f.provider_id for v in same_day)
+            assert min(abs(s - to_min(v[3])) for v in same_day) <= 30
+            continue
+        same_day = [v for v in same_day if v[1] == f.provider_id]
+        assert same_day, "back-to-back: with the same hygienist"
         near = min(min(abs(s - to_min(v[4])), abs(to_min(v[3]) - e)) for v in same_day)
         assert near <= 2 * (f.minutes + 30)  # right after or before (or right after the first family member)
 

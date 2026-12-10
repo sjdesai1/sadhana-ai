@@ -40,6 +40,8 @@ class Appointment:
     status: str  # scheduled, completed, no_show, late_cancel, cancelled
     status_on: str
     rebook_of: str
+    arrived: str = ""  # check-in time for a completed visit, as practice software records it (late patients)
+    dismissed: str = ""  # check-out time: visits run long or finish early
 
 
 @dataclass

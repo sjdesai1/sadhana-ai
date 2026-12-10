@@ -5,6 +5,7 @@ from datetime import date
 from statistics import mean
 
 from sadhana.config import settings
+from sadhana.office_calendar import Calendar, to_min
 from sadhana.simulator import history
 from sadhana.simulator.build import simulate
 from sadhana.simulator.population import SIM_TODAY
@@ -44,20 +45,23 @@ def test_no_double_booking(solo_sim, group_sim) -> None:
                 assert end <= start
 
 
-def test_visits_respect_hours_lunch_holidays_and_staff_days(solo_sim, group_sim) -> None:
+def test_visits_respect_hours_lunch_blockouts_holidays_and_staff_days(solo_sim, group_sim) -> None:
     closed = history.holidays(range(2023, 2028))
     for sim in (solo_sim, group_sim):
         office = sim.office
         staff = {s["id"]: s for s in office["staff"]}
-        lunch = office["lunch"]
+        cal = Calendar(office, closed)
         for a in sim.appointments:
             d = date.fromisoformat(a.date)
             day = history.DAYS[d.weekday()]
-            opens, closes = office["hours"][day]
             assert day in staff[a.provider_id]["days"]
-            assert d not in closed
-            assert opens <= a.start and a.end <= closes
-            assert a.end <= lunch[0] or a.start >= lunch[1]
+            # never on a holiday (observed days and the office's own closures too), vacation or course day
+            assert d not in cal.closed and not cal.away(a.provider_id, d)
+            s, e = to_min(a.start), to_min(a.end)
+            opens, closes = cal.hours(d)  # half days (Christmas Eve, New Year's Eve) close early
+            assert opens <= s and e <= closes
+            # lunch (staggered where the office does it), the huddle, breaks and charting stay clear
+            assert all(e <= bs or s >= be for bs, be in cal.blocked(d, a.provider_id))
 
 
 def test_visiting_specialists_only_come_on_their_weeks(group_sim) -> None:
@@ -147,3 +151,14 @@ def test_compliant_patients_keep_more_cleanings(solo_sim) -> None:
     low = mean(done[t.patient_id] for t in ranked[:third])
     high = mean(done[t.patient_id] for t in ranked[-third:])
     assert high > 1.5 * low
+
+
+def test_visit_times_and_sick_days(solo_sim) -> None:
+    done = [a for a in solo_sim.appointments if a.status == "completed"]
+    assert done and all(a.arrived and a.dismissed for a in done)  # check-in and check-out, as software records
+    late = [to_min(a.arrived) - to_min(a.start) for a in done]
+    assert min(late) >= -15 and max(late) <= 40 and 0 < mean(late) < 8
+    over = [to_min(a.dismissed) - to_min(a.end) for a in done]
+    assert min(over) < 0 < max(over)  # some run long, some finish early
+    causes = Counter(t.cause for t in solo_sim.appointment_truth)
+    assert causes["provider_out"] > 0  # unplanned days out, visits cancelled that morning

@@ -343,9 +343,11 @@ def _forecast_metrics(engine: Engine, label: str, as_of: date, m: Row) -> None:
         c = b[b["column"] == column]
         if c.empty:
             continue
-        m[f"forecast.{column}_weekly_error"] = float(
-            np.mean(abs(c["expected_hours"] - c["actual_hours"]) / c["actual_hours"])
-        )
+        err = abs(c["expected_hours"] - c["actual_hours"]) / c["actual_hours"]
+        # weekly error in weeks nobody was out unplanned (no forecast sees a sick day coming); all weeks, reported
+        known = err[~c["unplanned_out"]]
+        m[f"forecast.{column}_weekly_error"] = float(known.mean()) if len(known) else None
+        m[f"forecast.{column}_weekly_error_all_weeks"] = float(err.mean())
         m[f"forecast.{column}_quarter_error"] = abs(float(c["expected_hours"].sum() / c["actual_hours"].sum() - 1))
 
 

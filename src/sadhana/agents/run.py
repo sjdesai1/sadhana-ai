@@ -24,7 +24,7 @@ from sadhana.simulator import responses
 
 OUTREACH_TABLES = (
     "outreach_results", "inbound_messages", "messages", "outreach_targets", "opt_outs", "desk_tasks",
-    "conversations", "pending_bookings", "refill_offers", "uplift_scores", "waitlist",
+    "conversations", "pending_bookings", "refill_offers", "uplift_scores", "waitlist", "provider_out",
 )  # fmt: skip
 
 
@@ -80,8 +80,11 @@ def run_outreach(
                 if t.channel and t.status == "messaged":
                     result.by_channel[t.channel] = result.by_channel.get(t.channel, 0) + 1
             if truth is not None:
+                moved = responses.sick_calls(conn, office, s, sim_cfg, day, seed, replies)
                 out = responses.respond(conn, office, s, truth, sim_cfg, day, seed, replies)
                 out.update(responses.work_desk(conn, office, s, sim_cfg, day, seed))
+                for k, v in moved.items():
+                    out[k] = out.get(k, 0) + v
                 result.opt_outs += out.pop("opt_outs")
                 out.pop("results")
                 for k, v in out.items():

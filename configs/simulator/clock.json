@@ -7,10 +7,33 @@
     "joined_in_window_share": 0.35,
     "former_patient_share": 0.35,
     "former_joined_before_window": 0.5,
-    "leave_reasons": {"moved": 0.4, "switched_dentist": 0.25, "insurance_change": 0.2, "unhappy": 0.15},
-    "office_learns_reason": {"moved": 0.3, "switched_dentist": 0.6, "insurance_change": 0.5, "unhappy": 0.1, "deceased": 0.5},
-    "new_patient_month_weights": {"1": 1.15, "2": 1.0, "3": 1.1, "4": 1.0, "5": 0.95, "6": 0.95,
-                                  "7": 0.85, "8": 1.05, "9": 1.15, "10": 1.1, "11": 0.95, "12": 0.75},
+    "leave_reasons": {
+      "moved": 0.4,
+      "switched_dentist": 0.25,
+      "insurance_change": 0.2,
+      "unhappy": 0.15
+    },
+    "office_learns_reason": {
+      "moved": 0.3,
+      "switched_dentist": 0.6,
+      "insurance_change": 0.5,
+      "unhappy": 0.1,
+      "deceased": 0.5
+    },
+    "new_patient_month_weights": {
+      "1": 1.15,
+      "2": 1.0,
+      "3": 1.1,
+      "4": 1.0,
+      "5": 0.95,
+      "6": 0.95,
+      "7": 0.85,
+      "8": 1.05,
+      "9": 1.15,
+      "10": 1.1,
+      "11": 0.95,
+      "12": 0.75
+    },
     "first_visit_age": 2
   },
   "recall": {
@@ -30,7 +53,12 @@
     "booked_out_drift": 0.3
   },
   "visits": {
-    "minutes": {"recall_adult": 60, "recall_child": 45, "perio_maintenance": 60, "new_patient": 90},
+    "minutes": {
+      "recall_adult": 60,
+      "recall_child": 45,
+      "perio_maintenance": 60,
+      "new_patient": 90
+    },
     "child_cleaning_under": 14,
     "bitewings_every_months": 12,
     "full_xrays_every_years": 5
@@ -49,11 +77,15 @@
     "rebook_after_no_show_per_compliance": 0.3,
     "reschedule_after_late_cancel": 0.7,
     "reschedule_after_early_cancel": 0.75,
-    "emergency_no_show_factor": 0.3
+    "emergency_no_show_factor": 0.3,
+    "rebook_after_provider_out": 0.85
   },
   "seasonality": {
     "note": "Holiday weeks and summer Fridays run heavier no-shows; Monday slightly worse; Saturday better",
-    "no_show_day_of_week": {"Mon": 1.1, "Sat": 0.9},
+    "no_show_day_of_week": {
+      "Mon": 1.1,
+      "Sat": 0.9
+    },
     "holiday_week_factor": 1.6,
     "summer_friday_factor": 1.25,
     "weather_no_show_factor": 2.5,
@@ -68,7 +100,11 @@
   },
   "treatment": {
     "note": "Case acceptance: most urgent work is accepted, under half of needed work, a small share of elective work; overall about 50-60%, between the 45% (Catalyst Index 2026) and 61% (Levin, 2016) national figures",
-    "accept_base": {"urgent": 2.4, "needed": 0.25, "elective": -1.6},
+    "accept_base": {
+      "urgent": 2.4,
+      "needed": 0.25,
+      "elective": -1.6
+    },
     "accept_trust": 2.4,
     "accept_price": 2.0,
     "cost_scale": 1000,
@@ -79,7 +115,20 @@
     "repeat_penalty": 0.5,
     "decline_outright": 0.25,
     "emergency_accept_boost": 1.5,
-    "lead_days": {"urgent": [1, 5], "needed": [5, 21], "elective": [10, 45]},
+    "lead_days": {
+      "urgent": [
+        1,
+        5
+      ],
+      "needed": [
+        5,
+        21
+      ],
+      "elective": [
+        10,
+        45
+      ]
+    },
     "max_visit_minutes": 120,
     "booked_out_days": 30,
     "booked_out_drift": 0.25,
@@ -88,7 +137,11 @@
     "big_filling_fails_per_exam": 0.03,
     "perio_onset_per_exam": 0.04,
     "broken_tooth_per_month": 0.003,
-    "pain_per_month": {"deep": 0.04, "periapical": 0.05, "cracked": 0.02},
+    "pain_per_month": {
+      "deep": 0.04,
+      "periapical": 0.05,
+      "cracked": 0.02
+    },
     "emergency_reactivates": 0.4,
     "implant_healing_days": 90,
     "after_root_canal_days": 7,
@@ -96,11 +149,32 @@
   },
   "billing": {
     "note": "Claims: commercial payers pay in 2-5 weeks, Medicaid slower; 5-10% of claims are denied the first time; offices collect 95-98% of net production",
-    "pay_days": {"commercial": [10, 35], "medicaid": [20, 60]},
-    "first_pass_denial": {"commercial": 0.06, "medicaid": 0.1},
-    "denial_reasons": ["missing x-ray", "needs narrative", "eligibility not verified", "coding error", "missing tooth number"],
+    "pay_days": {
+      "commercial": [
+        10,
+        35
+      ],
+      "medicaid": [
+        20,
+        60
+      ]
+    },
+    "first_pass_denial": {
+      "commercial": 0.06,
+      "medicaid": 0.1
+    },
+    "denial_reasons": [
+      "missing x-ray",
+      "needs narrative",
+      "eligibility not verified",
+      "coding error",
+      "missing tooth number"
+    ],
     "resubmit_success": 0.85,
-    "resubmit_days": [14, 45],
+    "resubmit_days": [
+      14,
+      45
+    ],
     "big_bill": 1000,
     "financing_share": 0.5,
     "financing_fee": 0.08,
@@ -113,7 +187,11 @@
     "collections_after_days": 120,
     "statement_days_base": 20,
     "statement_days_per_sensitivity": 40,
-    "fee_waived_for": ["weather", "office_closed", "left_practice"]
+    "fee_waived_for": [
+      "weather",
+      "office_closed",
+      "left_practice"
+    ]
   },
   "life_events": {
     "note": "Generated backward from today so payer mixes still match: who lost, changed or gained insurance during the window",
@@ -128,9 +206,42 @@
   },
   "scenarios": {
     "note": "Off unless an office lists them under simulation.scenarios",
-    "recession": {"start": "2025-03-01", "months": 12, "accept_shift": {"elective": -0.8, "needed": -0.3},
-                  "job_loss_factor": 2.0, "new_patient_factor": 0.85},
-    "payer_cut": {"start": "2025-07-01", "payer": "Cigna DPPO", "allowed_factor": 0.9},
-    "competitor": {"start": "2025-09-01", "extra_former_share": 0.1, "new_patient_factor": 0.8}
+    "recession": {
+      "start": "2025-03-01",
+      "months": 12,
+      "accept_shift": {
+        "elective": -0.8,
+        "needed": -0.3
+      },
+      "job_loss_factor": 2.0,
+      "new_patient_factor": 0.85
+    },
+    "payer_cut": {
+      "start": "2025-07-01",
+      "payer": "Cigna DPPO",
+      "allowed_factor": 0.9
+    },
+    "competitor": {
+      "start": "2025-09-01",
+      "extra_former_share": 0.1,
+      "new_patient_factor": 0.8
+    }
+  },
+  "visit_times": {
+    "late_mean": 1.0,
+    "late_per_noncompliance": 8.0,
+    "late_sd": 6.0,
+    "earliest": -15,
+    "latest": 40,
+    "provider_bias_mean": 0.03,
+    "provider_bias_sd": 0.05,
+    "drift_sd": 0.12,
+    "late_squeeze_after": 5,
+    "late_pushes_end": 0.5,
+    "note": "Hidden: patients arrive a minute late on average, later the less punctual they are (up to 40, as early as 15 before); each provider runs a little long or short on average (about 3% long), each visit varies about 12% around that, and a late start pushes the end out by half the lateness past 5 minutes"
+  },
+  "absences": {
+    "sick_days_per_year": 4,
+    "note": "Hidden: each clinician misses about 4 working days a year unplanned; the office cancels that day's visits that morning and rebooks most"
   }
 }

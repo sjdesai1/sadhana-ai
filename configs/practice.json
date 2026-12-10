@@ -27,10 +27,29 @@
     "new_year_days": 21,
     "cleaning_due_days": 183,
     "usual_days": 90,
-    "note": "Morning huddle flags: missed-visit chance at least 1.5x the office's average (and at least 5%), churn risk of 60% or more, a family balance of $25 or more, insurance re-check in the first three weeks of January. Cosmetic: opted-in adults in the top fifth of the cosmetic interest model with nothing cosmetic on the chart, for the dentist",
+    "note": "Morning huddle flags: missed-visit chance at least 1.5x the office's average (and at least 5%), churn risk of 60% or more, a family balance of $25 or more, insurance re-check in the first three weeks of January. Cosmetic: opted-in adults in the top fifth of the cosmetic interest model with nothing cosmetic on the chart, for the dentist. Exams: each cleaning's exam planned with the doctor free in its last 20 minutes; a wait over 10 minutes is a conflict",
     "miss_risk_vs_average": 1.5,
     "miss_risk_floor": 0.05,
-    "cosmetic_top_share": 0.2
+    "cosmetic_top_share": 0.2,
+    "exam_window_minutes": 20,
+    "conflict_wait_minutes": 10,
+    "step_out": {
+      "enabled": true,
+      "min_visit_minutes": 40,
+      "from_minute": 4,
+      "to_minute": 20,
+      "note": "A dentist steps out of a longer procedure while the anesthetic takes effect (minutes 4 to 20) and can do one 10-minute hygiene exam then, walking time included"
+    },
+    "transition_minutes": 3,
+    "overrun_minutes": 5,
+    "slack_note": "Exam routing slack: transition_minutes each way between rooms around every exam; visits end when each provider's visits really end (median check-out past the booked end over 90 days, at least drift_min_visits visits, within drift_clip), overrun_minutes for a doctor otherwise. A patient whose median arrival over their last visits is late_minutes or more late is flagged",
+    "drift_min_visits": 20,
+    "drift_clip": [
+      -10,
+      30
+    ],
+    "late_minutes": 10,
+    "late_min_visits": 3
   },
   "digest": {
     "compare_weeks": 4,
@@ -45,5 +64,9 @@
     "max_actions": 6,
     "note": "Weekly owner digest: last week against the four weeks before; new patients first seen 6 to 12 months ago; perio maintenance on schedule if seen within 4 months or booked; postcards for active patients over 6 months since a cleaning with nothing booked whom texts cannot reach. Action lines only past these thresholds",
     "accepted_days": 365
+  },
+  "desk": {
+    "tasks_per_person_per_day": 30,
+    "note": "About how many calls and follow-ups one front desk person gets through in a day besides checking patients in and out; day-before reminder calls are capped by what is left"
   }
 }

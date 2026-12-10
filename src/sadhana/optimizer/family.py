@@ -2,7 +2,8 @@
 
 Families come in together when they can: one trip, one morning off work or school. For each booked cleaning in
 the next two weeks, household members who are due for their own cleaning and have nothing booked are offered the
-open hygiene time right after (or right before) that visit, with the same hygienist. Family offers are placed
+open hygiene time right after (or right before) that visit with the same hygienist, or failing that, side by side in
+another hygienist's chair starting within 30 minutes of it (a parent and child seen at once). Family offers are placed
 first, before the rest of the plan fills open time: one trip for the family is worth more than the same slot to a
 stranger. Offers join the slot plan, so booking, replies and the holdout measurement work as for any other slot.
 
@@ -85,28 +86,42 @@ def offers(
             p = people.loc[m]
             age = (pd.Timestamp(a.date) - pd.Timestamp(p["birth_date"])).days / 365.25
             code = "D4910" if p["perio_maintenance"] else ("D1120" if age < 14 else "D1110")
-            if a.provider_id not in planner.eligible.get(code, set()):
-                continue  # scope of practice: this hygienist cannot do this cleaning
-            margin = round(planner._margin(code, p["payer"], a.provider_id), 2)
-            if margin <= 0:
-                continue
+            same = a.provider_id in planner.eligible.get(code, set())  # scope of practice for this cleaning
+            same = same and planner._margin(code, p["payer"], a.provider_id) > 0
             need = planner.cal.duration(a.provider_id, planner._minutes(code))
-            spot = None
-            if free(key, after, after + need):
+            spot, where, how = None, key, "back-to-back with"
+            if same and free(key, after, after + need):
                 spot, after = after, after + need + turnover
-            elif free(key, before - turnover - need, before - turnover):
+            elif same and free(key, before - turnover - need, before - turnover):
                 spot = before - turnover - need
                 before = spot
+            else:  # side by side: another hygienist's chair at the same time, as offices book families
+                start = to_min(a.start)
+                for h in sorted(planner.cal.providers(a.date, "hygiene")):
+                    if h == a.provider_id or h not in planner.eligible.get(code, set()):
+                        continue
+                    if planner._margin(code, p["payer"], h) <= 0:
+                        continue
+                    hkey = (key[0], h)
+                    hneed = planner.cal.duration(h, planner._minutes(code))
+                    for shift in range(0, cfg["side_by_side_minutes"] + 1, 10):
+                        hit = next((s for s in (start + shift, start - shift) if free(hkey, s, s + hneed)), None)
+                        if hit is not None:
+                            spot, where, how, need = hit, hkey, "side by side with", hneed
+                            break
+                    if spot is not None:
+                        break
             if spot is None:
                 continue
-            occupied.setdefault(key, []).append((spot, spot + need + turnover))
+            margin = round(planner._margin(code, p["payer"], where[1]), 2)
+            occupied.setdefault(where, []).append((spot, spot + need + turnover))
             taken.add(m)
             placed += 1
             p_show = round(1 - miss.get(m, 0.1), 4)
             out.append(
-                Fill(key[0], a.provider_id, "hygiene", hhmm(spot), need, m, "", code, cfg["p_book"], p_show, margin,
+                Fill(where[0], where[1], "hygiene", hhmm(spot), need, m, "", code, cfg["p_book"], p_show, margin,
                      round(cfg["p_book"] * p_show * margin, 2),
-                     f"family:{a.patient_id} back-to-back with a household member's visit")
+                     f"family:{a.patient_id} {how} a household member's visit")
             )  # fmt: skip
     return out
 

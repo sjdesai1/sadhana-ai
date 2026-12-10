@@ -36,6 +36,9 @@ class Scheduler:
         self.g = gather(conn, today, today + timedelta(days=horizon_days))
         self.patients = self.g["patients"].set_index("patient_id")
         self.planner.set_windows(self.g["windows"])  # nothing booked before the day insurance pays
+        # days a provider is out (or the office closed): nothing booked with them
+        for d, p in conn.execute(text("SELECT date, provider_id FROM provider_out WHERE date > :t"), {"t": today}):
+            self.cal.take_out(d, p)
         # time kept back for short-notice emergencies and new patients: not booked by text until it is released
         for h in holds.unreleased(conn, today):
             self.cal.book(h["date"], h["provider_id"], to_min(h["start"]), h["minutes"])
@@ -83,7 +86,9 @@ class Scheduler:
 
     def openings(self, patient_id: str, visit: Row, n: int, earliest: date, plan_id: str = "") -> list[Row]:
         """The patient's next `n` openings for this visit, preferred time first, from the day insurance pays."""
-        w = self.planner.windows.get((patient_id, plan_id or ""))
+        # a treatment item's own window; a cleaning's frequency window only for a cleaning
+        key = plan_id or ("" if visit["column"] == "hygiene" else None)
+        w = self.planner.windows.get((patient_id, key)) if key is not None else None
         if w is not None and w > earliest:
             earliest = w
         pref = self.patients.loc[patient_id, "preferred_time"] if patient_id in self.patients.index else "any"

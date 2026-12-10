@@ -27,7 +27,7 @@ from sadhana.agents.scheduling import Scheduler, _hhmm
 from sadhana.data.schema import messages
 from sadhana.messaging import inbound
 from sadhana.messaging.intents import intent
-from sadhana.messaging.templates import language_code, render
+from sadhana.messaging.templates import TEMPLATES, language_code, render
 from sadhana.office_calendar import to_min
 
 Row = dict[str, Any]
@@ -104,6 +104,56 @@ class ReplyDesk:
         ).scalar()
         self.seq += 1
         return f"r-{self.day:%Y%m%d}-{self.seq:06d}-{contact}-{n}"
+
+    def move(self, appt_id: str, when: date, reason: str) -> str:
+        """The office has to cancel this visit (a closure, the provider out): cancel it and offer the patient the
+        next two times by text, from the day after; a desk call when texts cannot reach them or nothing is open."""
+        a = self.sched.appts.get(appt_id)
+        if a is None or appt_id in self.sched.cancelled:
+            return "gone"
+        patient, oid = a["patient_id"], self.office["office_id"]
+        codes = [c for c in str(a.get("codes") or "").split() if c in self.sched.planner.catalog]
+        code = "" if a["column"] == "hygiene" or not codes else max(codes, key=self.sched.planner._minutes)
+        self.sched.cancel(appt_id, self.day, reason)  # the freed time is not offered: nobody can use it that day
+        why = {"closure": "the office is closed", "provider_out": "the provider is out"}.get(reason, reason)
+        contact, d = self.policy.decide(patient, "rebook", self.day)
+        visit = self.sched.visit(patient, code)
+        opts = self.sched.openings(patient, visit, self.s["booking_options"], when + timedelta(days=1))
+        if d.status != "messaged" or not opts:
+            summary = f"Call to move the visit on {when} ({why})" + ("" if opts else "; no openings to offer by text")
+            desk.add(self.conn, oid, self.s, "call", patient, summary, self.day, contact or patient, f"move-{appt_id}")
+            return "desk_call" if opts else "no_openings"
+        self._store_offer(contact, patient, opts, visit["code"], "")
+        lang = self.patients[contact].get("language")
+        code_l = language_code(lang)
+        at = " a las " if code_l == "es" else " at "
+        labels = [at.join(self._when(o["date"], o["start"], lang)) for o in opts] + [""]
+        old_day, _ = self._when(when, a["start"], lang)
+        body = render("rebook_times", lang, d.channel, office=self.office.get("name", "your dental office"),
+                      old_day=old_day, why=TEMPLATES[f"rebook_why_{reason}"][code_l], opt1=labels[0],
+                      opt2=labels[1] or labels[0], unsubscribe=f"https://example.invalid/u/{contact}")  # fmt: skip
+        self.conn.execute(
+            insert(messages).values(
+                office_id=oid, message_id=f"m-move-{appt_id}", kind="rebook", ref_id=appt_id, patient_id=patient,
+                contact_id=contact, channel=d.channel, language=lang, body=body, sent_on=self.day,
+                sent_at=time.fromisoformat(self.s["send_at"]), status="sent",
+            )
+        )  # fmt: skip
+        desk.add(self.conn, oid, self.s, "fyi", patient, f"Visit {appt_id} on {when} cancelled ({why}); new times "
+                 "offered by text", self.day, contact)  # fmt: skip
+        return "texted"
+
+    def _store_offer(self, contact: str, patient: str, opts: list[Row], code: str, plan_id: str) -> None:
+        self.conn.execute(
+            text(
+                "INSERT INTO conversations (office_id, contact_id, patient_id, state, options, code, plan_id, "
+                "updated_on) VALUES (:o, :c, :p, 'offered', CAST(:opts AS json), :code, :plan, :d) "
+                "ON CONFLICT (contact_id) DO UPDATE SET patient_id = :p, state = 'offered', options = "
+                "CAST(:opts AS json), code = :code, plan_id = :plan, updated_on = :d"
+            ),
+            {"o": self.office["office_id"], "c": contact, "p": patient, "opts": _json(opts), "code": code,
+             "plan": plan_id or None, "d": self.day},
+        )  # fmt: skip
 
     def _offer_times(self, contact: str, patient: str, visit: Row, plan_id: str, key: str) -> tuple[str, Row]:
         opts = self.sched.openings(patient, visit, self.s["booking_options"], self.day + timedelta(days=1), plan_id)

@@ -113,6 +113,8 @@ appointments = Table(
     Column("status", String(16), index=True),
     Column("status_on", Date),
     Column("rebook_of", String(16)),
+    Column("arrived", Time),  # check-in, when the practice software records it
+    Column("dismissed", Time),  # check-out: how long visits really run
 )
 
 procedures = Table(
@@ -398,6 +400,16 @@ reminder_plan = Table(  # reminders by risk: the confirmation text and day-befor
     Column("text_on", Date, index=True),  # empty: the office's own reminder only
     Column("call_on", Date),  # the day before: no reply raises the chance; a desk call if it reaches call_cut
     Column("call_cut", Numeric(6, 4)),  # the likely-to-miss tier's lowest score
+)
+
+provider_out = Table(  # a provider out unplanned (or the office closed): that day is off the schedule
+    "provider_out",
+    metadata,
+    _office(),
+    Column("date", Date, primary_key=True),
+    Column("provider_id", String(16), primary_key=True),  # "all" when the office is closed
+    Column("reason", String(16)),  # provider_out or closure
+    Column("reported_on", Date),
 )
 
 slot_holds = Table(  # open time kept back for short-notice emergencies and new patients, released the day before
