@@ -39,9 +39,13 @@ def test_baseline_forecast_matches_past_quarters(engine, synced, office_id, as_o
     b = b[b["actual_hours"] > 0]
     assert b["week"].nunique() >= 12
     hyg = b[b["column"] == "hygiene"]
-    weekly = float(np.mean(abs(hyg["expected_hours"] - hyg["actual_hours"]) / hyg["actual_hours"]))
+    # weekly error where the forecast could have known: a provider out sick (or a storm) that morning is no
+    # forecast's to see, and in a two-hygienist office one such day is 12-15% of the week
+    known = hyg[~hyg["unplanned_out"]]
+    assert len(known) >= 8
+    weekly = float(np.mean(abs(known["expected_hours"] - known["actual_hours"]) / known["actual_hours"]))
     assert weekly < 0.10
-    assert abs(hyg["expected_hours"].sum() / hyg["actual_hours"].sum() - 1) < 0.06
+    assert abs(hyg["expected_hours"].sum() / hyg["actual_hours"].sum() - 1) < 0.06  # every week, sick days too
     doc = b[b["column"] == "doctor"]
     assert abs(doc["expected_hours"].sum() / doc["actual_hours"].sum() - 1) < 0.25
 

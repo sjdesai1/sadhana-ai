@@ -75,7 +75,7 @@ class Policy:
             return contact_id, Decision("none", "blocked", "cosmetic without marketing consent")
         if not self.can_send_on(day, time.fromisoformat(self.s["send_at"])):
             return contact_id, Decision("none", "blocked", "outside send days or quiet hours")
-        capped = self._capped(contact_id, day)
+        capped = "" if purpose in self.s.get("uncapped_purposes", []) else self._capped(contact_id, day)
         if capped:
             return contact_id, Decision("none", "blocked", capped)
         sms_stopped = (contact_id, "sms") in self.opt_outs

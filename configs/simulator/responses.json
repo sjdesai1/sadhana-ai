@@ -41,9 +41,13 @@
   },
   "advance_cancel_per_day": 0.006,
   "desk": {
-    "resolve_per_day": 0.7,
-    "approve": 0.8
+    "approve": 0.8,
+    "resolve_when_reached": 0.9,
+    "note": "Hidden: the desk gets to tasks oldest first, as many as today's front desk staff manage (practice.json desk), and closes 90% of those it reaches; the dentist approves 80% of cosmetic follow-ups"
   },
   "confirm_then_miss": 0.2,
-  "confirm_note": "Hidden: patients reply C only when they mean to come, except a share of eventual no-shows (confirm_then_miss) who confirm and miss anyway; so a missing reply carries real risk, as it does in offices, without being a sure sign"
+  "confirm_note": "Hidden: patients reply C only when they mean to come, except a share of eventual no-shows (confirm_then_miss) who confirm and miss anyway; so a missing reply carries real risk, as it does in offices, without being a sure sign",
+  "sick_call_per_provider_day": 0.016,
+  "rebook_reply": 0.75,
+  "sick_note": "Hidden: each working provider has about a 1.6% chance a day of calling out for tomorrow (about 4 days a year); patients whose visit is moved reply with a choice 75% of the time when they read texts"
 }

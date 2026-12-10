@@ -47,7 +47,7 @@ def _loaded_columns(table) -> list[Column]:
 
 SIMULATED_RUN_TABLES = (
     "pending_bookings", "refill_offers", "waitlist", "conversations", "desk_tasks", "outreach_targets",
-    "outreach_results", "messages", "inbound_messages", "opt_outs", "uplift_scores",
+    "outreach_results", "messages", "inbound_messages", "opt_outs", "uplift_scores", "provider_out",
 )  # fmt: skip
 
 

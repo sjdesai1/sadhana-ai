@@ -535,5 +535,981 @@
   "simulation": {
     "active_patients": 6500,
     "area": "queens"
+  },
+  "lunch_by_provider": {
+    "D1": [
+      "12:00",
+      "13:00"
+    ],
+    "H1": [
+      "12:00",
+      "13:00"
+    ],
+    "H3": [
+      "12:00",
+      "13:00"
+    ],
+    "D3": [
+      "14:00",
+      "15:00"
+    ],
+    "H4": [
+      "14:00",
+      "15:00"
+    ]
+  },
+  "blockouts": [
+    {
+      "who": "doctor",
+      "start": "close-15",
+      "minutes": 15,
+      "reason": "charting and notes"
+    }
+  ],
+  "blockouts_note": "Recurring schedule blockouts, as practice software keeps them: doctors' end-of-day charting. The morning huddle happens before the first patient and hygienists take breaks in gaps and no-shows, so neither is blocked out (blocking them chopped hygiene days into stretches too short for a cleaning). Lunches are staggered (lunch_by_provider) so the office keeps seeing patients. Time off is dated vacation and continuing education",
+  "time_off": [
+    {
+      "provider": "D2",
+      "from": "2023-01-05",
+      "to": "2023-01-05",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2023-01-05",
+      "to": "2023-01-05",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "S2",
+      "from": "2023-01-30",
+      "to": "2023-02-03",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D2",
+      "from": "2023-02-20",
+      "to": "2023-02-24",
+      "reason": "vacation"
+    },
+    {
+      "provider": "S2",
+      "from": "2023-02-22",
+      "to": "2023-02-22",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "S1",
+      "from": "2023-02-23",
+      "to": "2023-02-23",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H2",
+      "from": "2023-03-06",
+      "to": "2023-03-10",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H4",
+      "from": "2023-03-24",
+      "to": "2023-03-24",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D1",
+      "from": "2023-04-10",
+      "to": "2023-04-14",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D3",
+      "from": "2023-04-10",
+      "to": "2023-04-14",
+      "reason": "vacation"
+    },
+    {
+      "provider": "S1",
+      "from": "2023-04-10",
+      "to": "2023-04-14",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H2",
+      "from": "2023-05-01",
+      "to": "2023-05-01",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H2",
+      "from": "2023-05-17",
+      "to": "2023-05-17",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2023-05-29",
+      "to": "2023-06-02",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D2",
+      "from": "2023-06-05",
+      "to": "2023-06-09",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2023-06-12",
+      "to": "2023-06-16",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D3",
+      "from": "2023-06-12",
+      "to": "2023-06-16",
+      "reason": "vacation"
+    },
+    {
+      "provider": "S2",
+      "from": "2023-06-26",
+      "to": "2023-06-30",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H3",
+      "from": "2023-07-03",
+      "to": "2023-07-07",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H2",
+      "from": "2023-07-17",
+      "to": "2023-07-21",
+      "reason": "vacation"
+    },
+    {
+      "provider": "S1",
+      "from": "2023-07-17",
+      "to": "2023-07-21",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H4",
+      "from": "2023-07-31",
+      "to": "2023-08-04",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H3",
+      "from": "2023-10-06",
+      "to": "2023-10-06",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H4",
+      "from": "2023-10-09",
+      "to": "2023-10-13",
+      "reason": "vacation"
+    },
+    {
+      "provider": "S2",
+      "from": "2023-10-11",
+      "to": "2023-10-11",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D2",
+      "from": "2023-10-16",
+      "to": "2023-10-16",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2023-10-16",
+      "to": "2023-10-20",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H3",
+      "from": "2023-10-16",
+      "to": "2023-10-20",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D3",
+      "from": "2023-10-23",
+      "to": "2023-10-23",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "S1",
+      "from": "2023-11-09",
+      "to": "2023-11-09",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D3",
+      "from": "2023-12-07",
+      "to": "2023-12-07",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D2",
+      "from": "2024-01-11",
+      "to": "2024-01-11",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D3",
+      "from": "2024-01-29",
+      "to": "2024-02-02",
+      "reason": "vacation"
+    },
+    {
+      "provider": "S1",
+      "from": "2024-02-01",
+      "to": "2024-02-01",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2024-02-12",
+      "to": "2024-02-16",
+      "reason": "vacation"
+    },
+    {
+      "provider": "S1",
+      "from": "2024-02-12",
+      "to": "2024-02-16",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D2",
+      "from": "2024-03-21",
+      "to": "2024-03-21",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H4",
+      "from": "2024-03-22",
+      "to": "2024-03-22",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D1",
+      "from": "2024-04-08",
+      "to": "2024-04-12",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H1",
+      "from": "2024-04-15",
+      "to": "2024-04-15",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H2",
+      "from": "2024-04-15",
+      "to": "2024-04-19",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H2",
+      "from": "2024-04-19",
+      "to": "2024-04-19",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D2",
+      "from": "2024-07-01",
+      "to": "2024-07-05",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H3",
+      "from": "2024-07-08",
+      "to": "2024-07-12",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H4",
+      "from": "2024-07-08",
+      "to": "2024-07-12",
+      "reason": "vacation"
+    },
+    {
+      "provider": "S1",
+      "from": "2024-07-08",
+      "to": "2024-07-12",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D3",
+      "from": "2024-07-15",
+      "to": "2024-07-19",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H2",
+      "from": "2024-07-15",
+      "to": "2024-07-19",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2024-08-05",
+      "to": "2024-08-09",
+      "reason": "vacation"
+    },
+    {
+      "provider": "S2",
+      "from": "2024-08-07",
+      "to": "2024-08-07",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2024-08-12",
+      "to": "2024-08-16",
+      "reason": "vacation"
+    },
+    {
+      "provider": "S2",
+      "from": "2024-08-12",
+      "to": "2024-08-16",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H1",
+      "from": "2024-08-27",
+      "to": "2024-08-27",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H4",
+      "from": "2024-09-09",
+      "to": "2024-09-09",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H3",
+      "from": "2024-09-19",
+      "to": "2024-09-19",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D1",
+      "from": "2024-10-02",
+      "to": "2024-10-02",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H3",
+      "from": "2024-10-07",
+      "to": "2024-10-11",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H4",
+      "from": "2024-10-07",
+      "to": "2024-10-11",
+      "reason": "vacation"
+    },
+    {
+      "provider": "S2",
+      "from": "2024-10-07",
+      "to": "2024-10-11",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D2",
+      "from": "2024-10-14",
+      "to": "2024-10-18",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2024-11-08",
+      "to": "2024-11-08",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D3",
+      "from": "2024-12-19",
+      "to": "2024-12-19",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H2",
+      "from": "2025-01-07",
+      "to": "2025-01-07",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H2",
+      "from": "2025-01-14",
+      "to": "2025-01-14",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2025-01-15",
+      "to": "2025-01-15",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H4",
+      "from": "2025-02-03",
+      "to": "2025-02-07",
+      "reason": "vacation"
+    },
+    {
+      "provider": "S2",
+      "from": "2025-02-10",
+      "to": "2025-02-14",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2025-02-17",
+      "to": "2025-02-21",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2025-02-17",
+      "to": "2025-02-17",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D2",
+      "from": "2025-02-17",
+      "to": "2025-02-21",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H3",
+      "from": "2025-02-17",
+      "to": "2025-02-21",
+      "reason": "vacation"
+    },
+    {
+      "provider": "S1",
+      "from": "2025-02-21",
+      "to": "2025-02-21",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D3",
+      "from": "2025-02-24",
+      "to": "2025-02-28",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H1",
+      "from": "2025-03-17",
+      "to": "2025-03-21",
+      "reason": "vacation"
+    },
+    {
+      "provider": "S1",
+      "from": "2025-03-17",
+      "to": "2025-03-21",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H4",
+      "from": "2025-03-27",
+      "to": "2025-03-27",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H2",
+      "from": "2025-04-14",
+      "to": "2025-04-18",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D2",
+      "from": "2025-05-09",
+      "to": "2025-05-09",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "S2",
+      "from": "2025-06-09",
+      "to": "2025-06-13",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H4",
+      "from": "2025-06-16",
+      "to": "2025-06-20",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H3",
+      "from": "2025-06-24",
+      "to": "2025-06-24",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D1",
+      "from": "2025-07-07",
+      "to": "2025-07-11",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D3",
+      "from": "2025-07-07",
+      "to": "2025-07-11",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H2",
+      "from": "2025-07-07",
+      "to": "2025-07-11",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H3",
+      "from": "2025-07-14",
+      "to": "2025-07-18",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H1",
+      "from": "2025-08-01",
+      "to": "2025-08-01",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D2",
+      "from": "2025-08-04",
+      "to": "2025-08-08",
+      "reason": "vacation"
+    },
+    {
+      "provider": "S1",
+      "from": "2025-08-04",
+      "to": "2025-08-08",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H1",
+      "from": "2025-08-11",
+      "to": "2025-08-15",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H4",
+      "from": "2025-09-03",
+      "to": "2025-09-03",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "S1",
+      "from": "2025-09-03",
+      "to": "2025-09-03",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H3",
+      "from": "2025-11-13",
+      "to": "2025-11-13",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D2",
+      "from": "2025-12-15",
+      "to": "2025-12-15",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D3",
+      "from": "2025-12-15",
+      "to": "2025-12-15",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D3",
+      "from": "2026-02-16",
+      "to": "2026-02-16",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2026-02-16",
+      "to": "2026-02-20",
+      "reason": "vacation"
+    },
+    {
+      "provider": "S2",
+      "from": "2026-02-26",
+      "to": "2026-02-26",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D2",
+      "from": "2026-03-02",
+      "to": "2026-03-06",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D3",
+      "from": "2026-03-02",
+      "to": "2026-03-06",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D2",
+      "from": "2026-03-03",
+      "to": "2026-03-03",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "S1",
+      "from": "2026-03-11",
+      "to": "2026-03-11",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H3",
+      "from": "2026-03-16",
+      "to": "2026-03-20",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D2",
+      "from": "2026-03-18",
+      "to": "2026-03-18",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D1",
+      "from": "2026-04-06",
+      "to": "2026-04-10",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H2",
+      "from": "2026-04-06",
+      "to": "2026-04-10",
+      "reason": "vacation"
+    },
+    {
+      "provider": "S2",
+      "from": "2026-04-28",
+      "to": "2026-04-28",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H3",
+      "from": "2026-06-01",
+      "to": "2026-06-01",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H4",
+      "from": "2026-06-08",
+      "to": "2026-06-08",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H3",
+      "from": "2026-07-06",
+      "to": "2026-07-10",
+      "reason": "vacation"
+    },
+    {
+      "provider": "S2",
+      "from": "2026-07-06",
+      "to": "2026-07-10",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D2",
+      "from": "2026-07-13",
+      "to": "2026-07-17",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D3",
+      "from": "2026-08-03",
+      "to": "2026-08-07",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H2",
+      "from": "2026-08-03",
+      "to": "2026-08-07",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H4",
+      "from": "2026-08-03",
+      "to": "2026-08-07",
+      "reason": "vacation"
+    },
+    {
+      "provider": "S1",
+      "from": "2026-08-03",
+      "to": "2026-08-07",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H1",
+      "from": "2026-08-10",
+      "to": "2026-08-14",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2026-08-17",
+      "to": "2026-08-21",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2026-09-08",
+      "to": "2026-09-08",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "S1",
+      "from": "2026-09-18",
+      "to": "2026-09-18",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H4",
+      "from": "2026-09-28",
+      "to": "2026-10-02",
+      "reason": "vacation"
+    },
+    {
+      "provider": "S2",
+      "from": "2026-10-05",
+      "to": "2026-10-09",
+      "reason": "vacation"
+    },
+    {
+      "provider": "S1",
+      "from": "2026-10-12",
+      "to": "2026-10-16",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H1",
+      "from": "2026-10-21",
+      "to": "2026-10-21",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2026-12-08",
+      "to": "2026-12-08",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H2",
+      "from": "2026-12-15",
+      "to": "2026-12-15",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D1",
+      "from": "2027-02-01",
+      "to": "2027-02-05",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D2",
+      "from": "2027-02-01",
+      "to": "2027-02-05",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H2",
+      "from": "2027-02-01",
+      "to": "2027-02-05",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H3",
+      "from": "2027-02-04",
+      "to": "2027-02-04",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "S2",
+      "from": "2027-02-08",
+      "to": "2027-02-12",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2027-03-08",
+      "to": "2027-03-08",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2027-03-08",
+      "to": "2027-03-12",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H4",
+      "from": "2027-03-18",
+      "to": "2027-03-18",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D3",
+      "from": "2027-04-05",
+      "to": "2027-04-09",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H3",
+      "from": "2027-04-12",
+      "to": "2027-04-16",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2027-05-18",
+      "to": "2027-05-18",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2027-05-20",
+      "to": "2027-05-20",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H2",
+      "from": "2027-05-31",
+      "to": "2027-06-04",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H1",
+      "from": "2027-06-07",
+      "to": "2027-06-11",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2027-06-14",
+      "to": "2027-06-18",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D3",
+      "from": "2027-06-22",
+      "to": "2027-06-22",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "S2",
+      "from": "2027-06-28",
+      "to": "2027-07-02",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H3",
+      "from": "2027-07-12",
+      "to": "2027-07-16",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D3",
+      "from": "2027-07-26",
+      "to": "2027-07-30",
+      "reason": "vacation"
+    },
+    {
+      "provider": "S1",
+      "from": "2027-08-02",
+      "to": "2027-08-06",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D2",
+      "from": "2027-08-09",
+      "to": "2027-08-13",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H4",
+      "from": "2027-08-16",
+      "to": "2027-08-20",
+      "reason": "vacation"
+    },
+    {
+      "provider": "S1",
+      "from": "2027-08-19",
+      "to": "2027-08-19",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H4",
+      "from": "2027-10-11",
+      "to": "2027-10-15",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H2",
+      "from": "2027-10-18",
+      "to": "2027-10-18",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "S1",
+      "from": "2027-10-18",
+      "to": "2027-10-22",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H2",
+      "from": "2027-11-12",
+      "to": "2027-11-12",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "S2",
+      "from": "2027-12-01",
+      "to": "2027-12-01",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "S1",
+      "from": "2027-12-20",
+      "to": "2027-12-20",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D2",
+      "from": "2027-12-23",
+      "to": "2027-12-23",
+      "reason": "continuing education"
+    }
+  ],
+  "holidays": {
+    "also_closed": [
+      "lunar_new_year"
+    ],
+    "half_days": [
+      "christmas_eve",
+      "new_years_eve",
+      "day_after_thanksgiving"
+    ],
+    "half_day_close": "13:00",
+    "dates": [],
+    "note": "Beyond the closures most dental offices share (New Year's Day, Memorial Day, July 4, Labor Day, Thanksgiving, Christmas Day, observed days): days this office also closes, and half days it closes at half_day_close (Christmas Eve and New Year's Eve unless it lists otherwise)"
   }
 }

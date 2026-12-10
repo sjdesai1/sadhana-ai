@@ -139,6 +139,10 @@ def gather(conn: Connection, today: date, end: date) -> dict[str, Any]:
         "accept": _scores(conn, "treatment_accept"),
         "missed": dict(_scores(conn, "missed_visit")[["entity_id", "score"]].itertuples(index=False)),
         "windows": insurance.load(conn),
+        "out": [
+            tuple(r)
+            for r in conn.execute(text("SELECT date, provider_id FROM provider_out WHERE date > :t"), {"t": today})
+        ],  # fmt: skip
     }
 
 
@@ -163,6 +167,8 @@ def plan_office(engine: Engine, office_id: str, today: date) -> PlanResult:
     with office_session(engine, office_id) as conn:
         g = gather(conn, today, end)
     planner.set_windows(g["windows"])
+    for d, p in g["out"]:  # a provider out, or the office closed: no offers with them that day
+        planner.cal.take_out(d, p)
     booked, missed = g["booked"], g["missed"]
     cands = planner.candidates(g["patients"], g["recall"], g["plan"], g["accept"], g["miss"], g["future"])
     blocks = planner.blocks(booked)

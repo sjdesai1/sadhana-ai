@@ -41,6 +41,7 @@ from sadhana.simulator.schedule import (
     holidays,
     to_min,
     weather,
+    works_on,
 )
 from sadhana.simulator.treatment import TreatmentMixin
 
@@ -179,6 +180,12 @@ class Practice(TreatmentMixin):
         self.last_bookable = SIM_TODAY + timedelta(days=clock["future_booking_days"])
         self.bad_days, self.storm_closed = weather(self.rng, self.start, self.last_bookable, self.season)
         self.cal = Calendar(office, holidays(range(self.start.year, self.last_bookable.year + 1)))
+        # separate random streams, so adding visit times and sick days leaves every other draw as it was
+        self.times = clock["visit_times"]
+        self.time_rng = random.Random(f"times-{office['office_id']}-{seed}")
+        bias = (self.times["provider_bias_mean"], self.times["provider_bias_sd"])
+        self.drift_bias = {s["id"]: self.time_rng.gauss(*bias) for s in office["staff"]}
+        self.out_days = self._sick_days(office, clock["absences"], seed)
         self.events: list[tuple[date, int, int, str, Row]] = []
         self.seq = 0
         self.appts: dict[str, Appointment] = {}
@@ -191,6 +198,22 @@ class Practice(TreatmentMixin):
         self._setup_start()
 
     # setup
+
+    def _sick_days(self, office: Row, cfg: Row, seed: int) -> set[tuple[str, date]]:
+        """Unplanned days out (illness, a sick child): the office learns that morning and has to move everyone."""
+        rng = random.Random(f"sick-{office['office_id']}-{seed}")
+        out: set[tuple[str, date]] = set()
+        days = (self.last_bookable - self.start).days
+        for s in office["staff"]:
+            if s["role"] not in ("hygienist", "owner_dentist", "associate_dentist", "specialist"):
+                continue
+            expected = cfg["sick_days_per_year"] * days / 365
+            n = sum(rng.random() < expected / days for _ in range(days))
+            worked = [self.start + timedelta(days=i) for i in range(days)]
+            worked = [d for d in worked if self.cal.hours(d) and works_on(s, d)]
+            for d in rng.sample(worked, min(n, len(worked))):
+                out.add((s["id"], d))
+        return out
 
     def _setup_flow(self, patients: list[Patient], truths: list[Truth], perio: list[Perio], former_ids: set[str]):
         """Join and leave dates, by household."""
@@ -463,6 +486,10 @@ class Practice(TreatmentMixin):
             self.cancel(a, d, "cancelled", "office_closed")
             self.rebook_or_drift(a, d, 0.9, d + timedelta(days=1))
             return
+        if (a.provider_id, d) in self.out_days:  # the provider called out sick that morning
+            self.cancel(a, d, "cancelled", "provider_out")
+            self.rebook_or_drift(a, d, self.out_cfg["rebook_after_provider_out"], d + timedelta(days=1))
+            return
         t = st.truth
         ns, lc, cause = 1.0, 1.0, "patient"
         if st.reminded:
@@ -502,9 +529,22 @@ class Practice(TreatmentMixin):
         else:
             self.complete(a, d)
 
+    def _times(self, a: Appointment, st: _State) -> None:
+        """Check-in and check-out: less punctual patients arrive later; providers run long or short."""
+        t, rng = self.times, self.time_rng
+        late = rng.gauss(t["late_mean"] + t["late_per_noncompliance"] * (1 - st.truth.recall_compliance), t["late_sd"])
+        late = max(t["earliest"], min(t["latest"], round(late)))
+        start, end = to_min(a.start), to_min(a.end)
+        seated = max(start, start + late)
+        drift = self.drift_bias.get(a.provider_id, 0.0) + rng.gauss(0.0, t["drift_sd"])
+        length = max(round((end - start) * (1 + drift)), round(0.6 * (end - start)))
+        length += round(max(0, late - t["late_squeeze_after"]) * t["late_pushes_end"])  # a late start runs over
+        a.arrived, a.dismissed = hhmm(start + late), hhmm(min(seated + length, 23 * 60))
+
     def complete(self, a: Appointment, d: date) -> None:
         st = self.state[a.patient_id]
         a.status, a.status_on = "completed", d.isoformat()
+        self._times(a, st)
         if st.future_appt == a.appt_id:
             st.future_appt = ""
         st.completed += 1

@@ -23,6 +23,7 @@ from sqlalchemy import Connection, insert, text
 from sadhana.agents import desk
 from sadhana.agents.outreach import approve
 from sadhana.agents.replies import ReplyDesk
+from sadhana.config import settings
 from sadhana.data.schema import outreach_results
 
 Row = dict[str, Any]
@@ -164,6 +165,17 @@ def respond(
     if rows:
         conn.execute(insert(outreach_results), rows)
 
+    # patients whose visit the office had to move pick one of the two new times
+    for contact_id, channel in conn.execute(
+        text("SELECT contact_id, channel FROM messages WHERE kind = 'rebook' AND sent_on = :d ORDER BY message_id"),
+        {"d": day},
+    ).all():
+        who = truth.get(contact_id)
+        if channel != "sms" or who is None:
+            continue
+        if rng.random() < who["text_responsiveness"] and rng.random() < cfg["rebook_reply"]:
+            agent.receive(contact_id, "sms", rng.choice(["1", "1", "2"]))
+
     # some booked patients cancel ahead of time; the PMS reports it and the slot is offered to backups
     upcoming = conn.execute(
         text(
@@ -211,18 +223,63 @@ QUESTIONS = [
 
 
 def work_desk(conn: Connection, office: Row, msg_settings: Row, cfg: Row, day: date, seed: int) -> Row:
-    """The simulated front desk works its queue: answers and calls get done some days, not others; the dentist
-    approves most cosmetic follow-ups. Whatever is left can escalate."""
+    """The simulated front desk works its queue, oldest first, as far as the people working today get (a busy day
+    leaves work for tomorrow); the dentist approves most cosmetic follow-ups. Whatever is left can escalate. A
+    reminder call that reaches a patient who would have missed brings some of them in."""
     rng = random.Random(f"desk|{seed}|{office['office_id']}|{day}")
     done = approved = 0
-    rows = conn.execute(text("SELECT task_id, kind FROM desk_tasks WHERE status = 'open' ORDER BY task_id")).all()
-    for task_id, kind in rows:
+    per = json.loads((settings.configs_dir / "practice.json").read_text())["desk"]["tasks_per_person_per_day"]
+    room = desk.capacity(office, day, per)
+    rows = conn.execute(
+        text("SELECT task_id, kind, ref_id FROM desk_tasks WHERE status = 'open' ORDER BY created_on, task_id")
+    ).all()
+    for task_id, kind, ref in rows:
         if kind == "approval":
             if rng.random() < cfg["desk"]["approve"]:
                 approved += int(bool(approve(conn, office, msg_settings, task_id, day)["sent"]))
-        elif rng.random() < cfg["desk"]["resolve_per_day"]:
-            done += int(desk.resolve(conn, task_id, day))
+            continue
+        if kind == "fyi" or room <= 0:
+            continue
+        room -= 1
+        if rng.random() < cfg["desk"]["resolve_when_reached"] and desk.resolve(conn, task_id, day):
+            done += 1
+            if (ref or "").startswith("remind-"):
+                _call_effect(conn, ref.removeprefix("remind-"), cfg, rng)
     return {"desk_done": done, "approved": approved}
+
+
+def _call_effect(conn: Connection, appt_id: str, cfg: Row, rng: random.Random) -> None:
+    """A day-before call reaches a patient who was going to miss: some of them come after all."""
+    target = conn.execute(
+        text("SELECT target_id FROM outreach_targets WHERE purpose = 'confirm' AND ref_id = :a "
+             "ORDER BY targeted_on DESC LIMIT 1"), {"a": appt_id},
+    ).scalar()  # fmt: skip
+    if target is None:
+        return
+    p = cfg["lift"]["confirm_effect"] * cfg["lift"]["channel"]["desk_call"]
+    if rng.random() < p:
+        conn.execute(text("UPDATE outreach_results SET success = true WHERE target_id = :t AND NOT success"),
+                     {"t": target})  # fmt: skip
+
+
+def sick_calls(
+    conn: Connection, office: Row, msg_settings: Row, cfg: Row, day: date, seed: int, agent: ReplyDesk | None
+) -> Row:
+    """Now and then a provider calls out for tomorrow; the office has Sadhana move their visits."""
+    from sadhana.agents.rebooking import rebook
+    from sadhana.office_calendar import Calendar, holidays
+
+    rng = random.Random(f"sick|{seed}|{office['office_id']}|{day}")
+    tomorrow = day + timedelta(days=1)
+    cal = Calendar(office, holidays(range(day.year, day.year + 2)))
+    out: Row = {}
+    for column in ("hygiene", "doctor", "specialist"):
+        for pid in cal.providers(tomorrow, column):
+            if rng.random() < cfg["sick_call_per_provider_day"]:
+                r = rebook(conn, office, msg_settings, day, tomorrow, pid, "provider_out", agent)
+                out["provider_out"] = out.get("provider_out", 0) + 1
+                out["visits_moved"] = out.get("visits_moved", 0) + r["visits"]
+    return out
 
 
 def true_lift(conn: Connection, truth: dict[str, Row], cfg: Row, group: str, segment: str | None = None) -> float:

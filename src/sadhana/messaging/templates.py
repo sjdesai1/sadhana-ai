@@ -37,9 +37,18 @@ TEMPLATES: dict[str, dict[str, str]] = {
         "es": " Sus beneficios de seguro de este año se reinician el 31 de diciembre.",
     },
     "family_note": {
-        "en": " It's right next to the visit already booked that day, so you can come in together.",
-        "es": " Es justo antes o después de la cita que ya tienen ese día, para que vengan juntos.",
+        "en": " It's at the same time as, or right next to, the visit already booked that day, so you can come in "
+        "together.",
+        "es": " Es a la misma hora o justo antes o después de la cita que ya tienen ese día, para que vengan juntos.",
     },
+    "rebook_times": {
+        "en": "Hi, this is {office}. We're sorry: we have to move your visit on {old_day} ({why}). Reply 1 for {opt1} "
+        "or 2 for {opt2}, or call us for another time.",
+        "es": "Hola, le escribe {office}. Lo sentimos: tenemos que cambiar su cita del {old_day} ({why}). Responda 1 "
+        "para {opt1} o 2 para {opt2}, o llámenos para otro horario.",
+    },
+    "rebook_why_provider_out": {"en": "your provider is out that day", "es": "su proveedor no estará ese día"},
+    "rebook_why_closure": {"en": "the office is closed that day", "es": "la oficina estará cerrada ese día"},
     "same_day_note": {
         "en": " It's next to your visit already booked that day, so the care your dentist recommended can be done in "
         "the same trip.",

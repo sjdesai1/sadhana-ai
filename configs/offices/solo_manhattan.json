@@ -257,5 +257,358 @@
   "simulation": {
     "active_patients": 2000,
     "area": "midtown_manhattan"
+  },
+  "lunch_by_provider": {
+    "H2": [
+      "13:30",
+      "14:30"
+    ]
+  },
+  "blockouts": [
+    {
+      "who": "doctor",
+      "start": "close-15",
+      "minutes": 15,
+      "reason": "charting and notes"
+    }
+  ],
+  "blockouts_note": "Recurring schedule blockouts, as practice software keeps them: doctors' end-of-day charting. The morning huddle happens before the first patient and hygienists take breaks in gaps and no-shows, so neither is blocked out (blocking them chopped hygiene days into stretches too short for a cleaning). Lunches are staggered (lunch_by_provider) so the office keeps seeing patients. Time off is dated vacation and continuing education",
+  "time_off": [
+    {
+      "provider": "H1",
+      "from": "2023-01-24",
+      "to": "2023-01-24",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H2",
+      "from": "2023-02-06",
+      "to": "2023-02-10",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2023-04-10",
+      "to": "2023-04-14",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H2",
+      "from": "2023-05-29",
+      "to": "2023-06-02",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2023-06-12",
+      "to": "2023-06-16",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H1",
+      "from": "2023-07-10",
+      "to": "2023-07-14",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H1",
+      "from": "2023-10-09",
+      "to": "2023-10-13",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H2",
+      "from": "2023-10-24",
+      "to": "2023-10-24",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D1",
+      "from": "2023-10-26",
+      "to": "2023-10-26",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2023-10-27",
+      "to": "2023-10-27",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H2",
+      "from": "2023-10-27",
+      "to": "2023-10-27",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D1",
+      "from": "2023-12-15",
+      "to": "2023-12-15",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2024-02-05",
+      "to": "2024-02-09",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H2",
+      "from": "2024-03-18",
+      "to": "2024-03-22",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H1",
+      "from": "2024-05-09",
+      "to": "2024-05-09",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H2",
+      "from": "2024-06-03",
+      "to": "2024-06-07",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2024-07-01",
+      "to": "2024-07-05",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2024-07-01",
+      "to": "2024-07-01",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2024-07-15",
+      "to": "2024-07-19",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2024-08-26",
+      "to": "2024-08-26",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D1",
+      "from": "2024-10-14",
+      "to": "2024-10-18",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H2",
+      "from": "2024-11-28",
+      "to": "2024-11-28",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D1",
+      "from": "2025-01-09",
+      "to": "2025-01-09",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D1",
+      "from": "2025-02-10",
+      "to": "2025-02-14",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H2",
+      "from": "2025-02-10",
+      "to": "2025-02-14",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H1",
+      "from": "2025-03-28",
+      "to": "2025-03-28",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2025-03-31",
+      "to": "2025-04-04",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2025-06-16",
+      "to": "2025-06-20",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H1",
+      "from": "2025-06-16",
+      "to": "2025-06-20",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H2",
+      "from": "2025-06-19",
+      "to": "2025-06-19",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H2",
+      "from": "2025-07-07",
+      "to": "2025-07-11",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2025-07-10",
+      "to": "2025-07-10",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2026-01-05",
+      "to": "2026-01-05",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H2",
+      "from": "2026-03-17",
+      "to": "2026-03-17",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2026-03-30",
+      "to": "2026-04-03",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H1",
+      "from": "2026-04-08",
+      "to": "2026-04-08",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H2",
+      "from": "2026-04-13",
+      "to": "2026-04-17",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H2",
+      "from": "2026-06-08",
+      "to": "2026-06-12",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H1",
+      "from": "2026-06-15",
+      "to": "2026-06-19",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2026-08-04",
+      "to": "2026-08-04",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D1",
+      "from": "2026-08-17",
+      "to": "2026-08-21",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2026-10-12",
+      "to": "2026-10-16",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2026-11-27",
+      "to": "2026-11-27",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2027-02-16",
+      "to": "2027-02-16",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D1",
+      "from": "2027-03-11",
+      "to": "2027-03-11",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2027-03-29",
+      "to": "2027-04-02",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2027-04-12",
+      "to": "2027-04-16",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H2",
+      "from": "2027-04-19",
+      "to": "2027-04-23",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H1",
+      "from": "2027-06-10",
+      "to": "2027-06-10",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H2",
+      "from": "2027-06-14",
+      "to": "2027-06-18",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H1",
+      "from": "2027-07-05",
+      "to": "2027-07-09",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2027-07-08",
+      "to": "2027-07-08",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "D1",
+      "from": "2027-08-09",
+      "to": "2027-08-13",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H2",
+      "from": "2027-11-22",
+      "to": "2027-11-22",
+      "reason": "continuing education"
+    }
+  ],
+  "holidays": {
+    "also_closed": [
+      "day_after_thanksgiving"
+    ],
+    "half_days": [
+      "christmas_eve",
+      "new_years_eve"
+    ],
+    "half_day_close": "13:00",
+    "dates": [],
+    "note": "Beyond the closures most dental offices share (New Year's Day, Memorial Day, July 4, Labor Day, Thanksgiving, Christmas Day, observed days): days this office also closes, and half days it closes at half_day_close (Christmas Eve and New Year's Eve unless it lists otherwise)"
   }
 }

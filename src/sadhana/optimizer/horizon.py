@@ -4,7 +4,9 @@
 - Booked: what is on the books now, including the agents' bookings and cancellations not yet in the PMS
 - Expected: hours the office will really fill with its usual booking. The share of capacity it filled over the
   last 13 weeks, never below what is already booked times its recent show rate. Backtested on past quarters
-  (see `backtest`): about 5% weekly error for hygiene, and the quarter total within a few percent
+  (see `backtest`): about 5-8% weekly error for hygiene in weeks with nobody out unplanned, and the quarter total
+  within a few percent. A sick day is 12-15% of a two-hygienist office's week and cannot be forecast; those weeks
+  are flagged in the backtest and counted only in the quarter total
 - Outreach: on top of that, recall outreach and treatment follow-up add bookings at the measured lift (or the
   assumption until it is measured), spread over the coming weeks and capped by the open hours each week
 - Value: hours x the office's margin per chair hour in that column over the last year; treatment follow-up at
@@ -96,6 +98,15 @@ class Forecaster:
                 shares.append(self.done.get((wk, column), 0.0) / cap)
         return float(np.mean(shares)) if shares else 0.0
 
+    def unplanned_out(self, column: str, min_visits: int = 3) -> set[date]:
+        """Weeks with a day a provider in this column was out unplanned (sick, a storm closure): three or more of
+        their visits cancelled that same morning, as the practice software shows it. No forecast sees these coming;
+        the product hears of them the morning of (rebooking) and the plan updates."""
+        a = self.a
+        same = a[(a["status"] == "cancelled") & (a["status_on"] == a["date"]) & (a["column"] == column)]
+        n = same.groupby(["date", "provider_id"]).size()
+        return {_week(d) for (d, _), k in n.items() if k >= min_visits}
+
     def weeks(self, as_of: date) -> list[date]:
         """The next full weeks, starting the Monday after `as_of`."""
         first = _week(as_of) + timedelta(weeks=1)
@@ -130,6 +141,8 @@ def backtest(engine: Engine, office_id: str, as_of: date) -> pd.DataFrame:
     """The baseline forecast made on a past date, next to what the office really did."""
     office, f = _setup(engine, office_id, as_of)
     out = f.baseline(as_of).merge(f.actual(f.weeks(as_of)), on=["week", "column"])
+    out_weeks = {c: f.unplanned_out(c) for c in COLUMNS}
+    out["unplanned_out"] = [w in out_weeks[c] for w, c in zip(out["week"], out["column"], strict=True)]
     return out[out["week"] + timedelta(days=7) <= _latest(f)]
 
 

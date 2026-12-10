@@ -18,18 +18,20 @@ measures what they add. Settings: `configs/new_year.json`.
 
 For each cleaning booked in the next two weeks, household members who are due for their own cleaning (six months
 since the last one) and have nothing booked are offered open hygiene time right after, or right before, that
-visit with the same hygienist, up to two per visit. Only time the plan has not used, inside office hours, with
+visit with the same hygienist, up to two per visit; failing that, side by side in another hygienist's chair
+starting within 30 minutes of it (a parent and child seen at once, as group offices book families). Only time the plan has not used, inside office hours, with
 turnover, and only cleanings the hygienist is allowed to do.
 
 Offers join the slot plan (`reason` starts with `family:`), so booking, replies and the holdout measurement work
 as for any other slot. The chance of booking is an assumption (35%, `configs/family.json`) until slot-offer results
 replace it.
 
-Privacy: the text says "It's right next to the visit already booked that day, so you can come in together" only
+Privacy: the text says "It's at the same time as, or right next to, the visit already booked that day, so you can
+come in together" only
 when it goes to the person who has that visit or is its patient's guardian (a parent for their child). Another
 adult in the household gets a plain slot offer; one adult's appointment is never told to another.
 
 ## Where it shows
 
-- `make optimize`: how many offers are back-to-back with a household member's cleaning; from December, the
+- `make optimize`: how many offers are next to or alongside a household member's cleaning; from December, the
   new-year list (maxed out, put off, value of the diagnosed work) and whether outreach is following up yet

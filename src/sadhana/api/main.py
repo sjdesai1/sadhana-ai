@@ -12,7 +12,7 @@ from sqlalchemy import Engine, text
 from sqlalchemy.exc import OperationalError
 
 from sadhana import __version__
-from sadhana.agents import desk
+from sadhana.agents import desk, rebooking
 from sadhana.agents.outreach import approve
 from sadhana.agents.replies import ReplyDesk
 from sadhana.benefits.engine import BenefitsEngine
@@ -309,6 +309,29 @@ def office_cancellation(office_id: str, c: Cancellation) -> dict[str, Any]:
     office, today = _synced_office(office_id)
     with office_session(engine(), office_id) as conn:
         return ReplyDesk(conn, office, load_messaging(settings.configs_dir), today).cancellation(c.appt_id)
+
+
+class Rebook(BaseModel):
+    date: str
+    provider_id: str | None = None  # empty: the whole office is closed
+
+
+@app.post("/offices/{office_id}/rebook")
+def office_rebook(office_id: str, r: Rebook) -> dict[str, Any]:
+    """A provider out (or the office closed) on a day: cancel those visits and offer each patient two new times by
+    text; the desk gets calls for anyone texts cannot reach."""
+    office, today = _synced_office(office_id)
+    try:
+        when = date.fromisoformat(r.date)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="date must be YYYY-MM-DD") from exc
+    if when <= today:
+        raise HTTPException(status_code=422, detail="date must be after today")
+    staff = {s["id"] for s in office["staff"]}
+    if r.provider_id is not None and r.provider_id not in staff:
+        raise HTTPException(status_code=404, detail="unknown provider")
+    with office_session(engine(), office_id) as conn:
+        return rebooking.rebook(conn, office, load_messaging(settings.configs_dir), today, when, r.provider_id)
 
 
 @app.get("/offices/{office_id}/desk")

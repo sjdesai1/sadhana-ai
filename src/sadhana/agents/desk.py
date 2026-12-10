@@ -59,3 +59,18 @@ def resolve(conn: Connection, task_id: int, day: date) -> bool:
         {"d": day, "i": task_id},
     ).rowcount
     return bool(n)
+
+
+def capacity(office: Row, day: date, per_person: int) -> int:
+    """About how many calls and follow-ups the front desk gets through on `day`: the people working it that day
+    (their days, less time off) times what one person does besides checking patients in and out."""
+    from sadhana.office_calendar import Calendar, works_on
+
+    cal = Calendar(office, set())
+    people = [s for s in office["staff"] if s["role"] == "front_desk" and works_on(s, day)]
+    return per_person * sum(not cal.away(s["id"], day) for s in people)
+
+
+def open_work(conn: Connection) -> int:
+    """Open tasks that need a person (FYIs need nobody)."""
+    return int(conn.execute(text("SELECT count(*) FROM desk_tasks WHERE status = 'open' AND kind <> 'fyi'")).scalar())

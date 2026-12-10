@@ -13,6 +13,7 @@ so the measured lift is what the office would really get.
 from __future__ import annotations
 
 import hashlib
+import json
 from dataclasses import dataclass
 from datetime import date, time, timedelta
 from typing import Any
@@ -342,6 +343,7 @@ class OutreachAgent:
             for r in self.conn.execute(text("SELECT appt_id FROM pending_bookings WHERE kind = 'cancel' AND appt_id "
                                             "IS NOT NULL"))
         }  # fmt: skip
+        calls = []
         for r in due.itertuples():
             if r.appt_id in confirmed or r.appt_id in cancelled:
                 continue
@@ -350,6 +352,11 @@ class OutreachAgent:
             raised = reply_signal.adjust(float(r.p_missed), signal["ratio"])
             if r.tier != "high" and raised < float(r.call_cut):
                 continue
+            calls.append((raised, r))
+        # the desk can only make so many calls: what today's staff can do, less what is already waiting
+        per = json.loads((app_settings.configs_dir / "practice.json").read_text())["desk"]["tasks_per_person_per_day"]
+        room = max(0, desk.capacity(self.office, day, per) - desk.open_work(self.conn))
+        for raised, r in sorted(calls, key=lambda c: (-c[0], c[1].appt_id))[:room]:
             desk.add(self.conn, office_id, self.s, "call", r.patient_id,
                      f"Call to confirm tomorrow's visit at {r.start} (no reply to the text; {raised:.0%} chance of "
                      "missing)", day, r.patient_id, f"remind-{r.appt_id}")  # fmt: skip

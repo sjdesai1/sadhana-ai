@@ -1,5 +1,5 @@
 # Shortcuts. Each target is just the docker / python command written next to it.
-.PHONY: setup up down reset ps logs test lint check format cov typecheck audit upgrade economics dagster sim sync db models optimize outreach evals report huddle digest market
+.PHONY: setup up down reset ps logs test lint check format cov typecheck audit upgrade economics dagster sim sync db models optimize outreach evals report huddle digest market rebook
 
 setup:          ## one-time: create .env, the local Python environment and the git hooks
 	@test -f .env || cp .env.example .env
@@ -90,6 +90,9 @@ huddle:         ## the morning huddle sheet for the next booked day (make models
 
 digest:         ## the weekly owner digest and postcard list (make digest end=2026-11-08; make outreach first for Sadhana's week)
 	uv run python -m sadhana.practice.digest $(o) $(if $(end),--end $(end),)
+
+rebook:         ## move every visit when a provider is out or the office closes (make rebook o=group_queens date=2026-11-05 provider=H2)
+	uv run python -m sadhana.agents.rebooking $(o) --date $(date) $(if $(provider),--provider $(provider),)
 
 report:         ## the monthly office report and the return on Sadhana (make outreach first)
 	uv run python -m sadhana.reports $(o)

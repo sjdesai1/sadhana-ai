@@ -1,41 +1,188 @@
 {
   "source": "Outreach rules every office starts with. Care messages follow up on what a dentist found; marketing needs its own consent",
-  "send_days": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+  "send_days": [
+    "Mon",
+    "Tue",
+    "Wed",
+    "Thu",
+    "Fri",
+    "Sat"
+  ],
   "send_at": "10:00",
-  "quiet_hours": {"start": "09:00", "end": "20:00"},
-  "caps": {"per_day": 1, "per_week": 2, "retarget_after_days": 30},
-  "daily_limit": {"treatment": 40, "recall": 60},
-  "new_year_outreach_months": [1, 2],
+  "quiet_hours": {
+    "start": "09:00",
+    "end": "20:00"
+  },
+  "caps": {
+    "per_day": 1,
+    "per_week": 2,
+    "retarget_after_days": 30
+  },
+  "daily_limit": {
+    "treatment": 40,
+    "recall": 60
+  },
+  "new_year_outreach_months": [
+    1,
+    2
+  ],
   "holdout_share": 0.2,
   "min_holdout_for_estimate": 100,
-  "email_after_sms_stop": {"allowed": true, "purposes": ["confirm"], "note": "After STOP, email only for visit confirmations, never for outreach; review with counsel before launch"},
-  "care_purposes": ["confirm", "slot_offer", "treatment", "recall"],
-  "cosmetic_codes": ["D9972", "D8090", "D2962"],
-  "lift_group": {"confirm": "confirm", "recall": "recall", "treatment": "treatment"},
+  "email_after_sms_stop": {
+    "allowed": true,
+    "purposes": [
+      "confirm",
+      "rebook"
+    ],
+    "note": "After STOP, email only for visit confirmations, never for outreach; review with counsel before launch"
+  },
+  "care_purposes": [
+    "confirm",
+    "slot_offer",
+    "treatment",
+    "recall",
+    "rebook"
+  ],
+  "cosmetic_codes": [
+    "D9972",
+    "D8090",
+    "D2962"
+  ],
+  "lift_group": {
+    "confirm": "confirm",
+    "recall": "recall",
+    "treatment": "treatment"
+  },
   "escalation": {
-    "levels": ["front_desk", "office_manager", "dentist"],
-    "days_at_level": {"front_desk": 1, "office_manager": 1, "dentist": 2},
+    "levels": [
+      "front_desk",
+      "office_manager",
+      "dentist"
+    ],
+    "days_at_level": {
+      "front_desk": 1,
+      "office_manager": 1,
+      "dentist": 2
+    },
     "note": "Open items that need a person move up a level when their time runs out; FYI items never escalate"
   },
-  "approval_needed": {"cosmetic": "dentist"},
-  "refill": {"offers_at_once": 3, "min_lead_days": 1},
-  "waitlist": {"offer_after_days": 14, "min_days_earlier": 2, "note": "Booking replies for visits more than two weeks out offer WAIT; a freed slot at least two days earlier goes to the waitlist first"},
+  "approval_needed": {
+    "cosmetic": "dentist"
+  },
+  "refill": {
+    "offers_at_once": 3,
+    "min_lead_days": 1
+  },
+  "waitlist": {
+    "offer_after_days": 14,
+    "min_days_earlier": 2,
+    "note": "Booking replies for visits more than two weeks out offer WAIT; a freed slot at least two days earlier goes to the waitlist first"
+  },
   "booking_options": 2,
   "intents": {
-    "wait": ["WAIT", "EARLIER", "ESPERAR"],
-    "confirm": ["C", "CONFIRM", "CONFIRMED", "CONFIRMAR"],
-    "reschedule": ["R", "RESCHEDULE", "CAMBIAR"],
-    "reschedule_phrases": ["reschedule", "another time", "different time", "instead", "can't make", "cant make", "change my"],
-    "accept": ["YES", "Y", "YEAH", "YEP", "SURE", "OK", "OKAY", "SI", "SÍ"],
-    "accept_phrases": ["sounds good", "i'll take", "ill take", "works for me"],
-    "decline": ["NO", "NOPE"],
-    "decline_phrases": ["not right now", "no thanks", "not interested", "maybe later"],
-    "question_starts": ["how", "what", "when", "does", "do", "is", "can", "will", "why", "where", "which"]
+    "wait": [
+      "WAIT",
+      "EARLIER",
+      "ESPERAR"
+    ],
+    "confirm": [
+      "C",
+      "CONFIRM",
+      "CONFIRMED",
+      "CONFIRMAR"
+    ],
+    "reschedule": [
+      "R",
+      "RESCHEDULE",
+      "CAMBIAR"
+    ],
+    "reschedule_phrases": [
+      "reschedule",
+      "another time",
+      "different time",
+      "instead",
+      "can't make",
+      "cant make",
+      "change my"
+    ],
+    "accept": [
+      "YES",
+      "Y",
+      "YEAH",
+      "YEP",
+      "SURE",
+      "OK",
+      "OKAY",
+      "SI",
+      "SÍ"
+    ],
+    "accept_phrases": [
+      "sounds good",
+      "i'll take",
+      "ill take",
+      "works for me"
+    ],
+    "decline": [
+      "NO",
+      "NOPE"
+    ],
+    "decline_phrases": [
+      "not right now",
+      "no thanks",
+      "not interested",
+      "maybe later"
+    ],
+    "question_starts": [
+      "how",
+      "what",
+      "when",
+      "does",
+      "do",
+      "is",
+      "can",
+      "will",
+      "why",
+      "where",
+      "which"
+    ]
   },
   "keywords": {
-    "opt_out": ["STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT", "REVOKE", "OPTOUT", "ALTO", "PARA", "BAJA"],
-    "opt_out_phrases": ["stop texting", "stop messaging", "don't text", "dont text", "do not text", "remove me", "no more texts", "unsubscribe"],
-    "opt_in": ["START", "UNSTOP", "SUBSCRIBE"],
-    "help": ["HELP", "INFO", "AYUDA"]
-  }
+    "opt_out": [
+      "STOP",
+      "STOPALL",
+      "UNSUBSCRIBE",
+      "CANCEL",
+      "END",
+      "QUIT",
+      "REVOKE",
+      "OPTOUT",
+      "ALTO",
+      "PARA",
+      "BAJA"
+    ],
+    "opt_out_phrases": [
+      "stop texting",
+      "stop messaging",
+      "don't text",
+      "dont text",
+      "do not text",
+      "remove me",
+      "no more texts",
+      "unsubscribe"
+    ],
+    "opt_in": [
+      "START",
+      "UNSTOP",
+      "SUBSCRIBE"
+    ],
+    "help": [
+      "HELP",
+      "INFO",
+      "AYUDA"
+    ]
+  },
+  "uncapped_purposes": [
+    "rebook"
+  ],
+  "uncapped_note": "Moving a visit the office had to cancel (a closure, a provider out) is not outreach: it is not held to the weekly caps, and after STOP it may go by email; opt-outs and consent still apply"
 }

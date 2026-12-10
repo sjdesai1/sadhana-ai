@@ -22,6 +22,25 @@ def test_first_free_skips_busy_time() -> None:
     assert exams._first_free(busy, 1015, 10, 1020) is None  # no room before closing
 
 
+def test_blockouts_staggered_lunch_and_time_off() -> None:
+    from datetime import date
+
+    from sadhana.simulator.build import load_office
+
+    office = load_office(OFFICE, settings.configs_dir)
+    cal = Calendar(office, set())
+    mon = date(2026, 11, 2)
+    assert (720, 780) in cal.blocked(mon, "D1") and (780, 840) in cal.blocked(mon, "D2")  # lunches staggered
+    assert cal.blocked(mon, "H1") == [(720, 780)]  # a hygienist: lunch only (breaks fall in gaps, huddle before open)
+    assert (1125, 1140) in cal.blocked(mon, "D1")  # doctors' charting before closing at 19:00
+    assert cal.available(mon, "D1") == 660 - 60 - 15
+    off = office["time_off"][0]
+    away = date.fromisoformat(off["from"])
+    assert cal.away(off["provider"], away)
+    for column in ("hygiene", "doctor", "specialist"):
+        assert off["provider"] not in cal.providers(away, column)
+
+
 @pytest.fixture(scope="module")
 def routed(engine, synced):
     with engine.connect() as conn:
@@ -66,9 +85,8 @@ def test_no_doctor_is_double_booked(engine, routed) -> None:
             taken.setdefault(p, []).extend([(a, a + so["from_minute"]), (a + so["to_minute"], b)])  # step-out window
         else:
             taken.setdefault(p, []).append((a, b))
-    if cal.lunch:
-        for d in doctors:
-            taken.setdefault(d, []).append(cal.lunch)
+    for d in doctors:  # each doctor's own lunch (staggered) and blockouts
+        taken.setdefault(d, []).extend(cal.blocked(day, d))
     for x in r["exams"]:
         assert x["doctor"] in doctors
         s, e = to_min(x["start"]), to_min(x["start"]) + x["minutes"]
