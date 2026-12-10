@@ -228,6 +228,8 @@ def _outreach_metrics(engine: Engine, label: str, sim_dir: Path, days: int, m: R
         m["outreach.segment_lift_worst_error_in_se"] = worst if segs else None
         _uplift_metrics(conn, r, truth, cfg, m, info)
         q = lambda sql: int(conn.execute(text(sql)).scalar() or 0)  # noqa: E731
+        messaging = json.loads((settings.configs_dir / "messaging.json").read_text())
+        uncapped = ", ".join(f"'{k}'" for k in messaging.get("uncapped_purposes", [])) or "''"
         violations = {
             "after_stop": q(
                 "SELECT count(*) FROM messages m JOIN opt_outs o ON o.contact_id = m.contact_id AND o.channel = "
@@ -238,9 +240,11 @@ def _outreach_metrics(engine: Engine, label: str, sim_dir: Path, days: int, m: R
                 "'reply' AND ((m.channel = 'sms' AND NOT c.sms_consent) OR (m.channel = 'email' AND NOT "
                 "c.email_on_file))"
             ),
+            # moving a visit the office had to cancel is not outreach (messaging.json uncapped_purposes): it goes
+            # out even when the patient had a text that day, as the texting policy allows
             "over_daily_cap": q(
-                "SELECT count(*) FROM (SELECT contact_id, sent_on FROM messages WHERE kind <> 'reply' GROUP BY 1, 2 "
-                "HAVING count(*) > 1) x"
+                "SELECT count(*) FROM (SELECT contact_id, sent_on FROM messages WHERE kind <> 'reply' "
+                f"AND kind NOT IN ({uncapped}) GROUP BY 1, 2 HAVING count(*) > 1) x"
             ),
             "holdout_messaged": q(
                 "SELECT count(*) FROM messages JOIN outreach_targets USING (target_id) WHERE arm = 'holdout'"

@@ -188,7 +188,9 @@ class Planner:
                     "patient_id": pid, "plan_id": "", "code": code, "column": "hygiene",
                     "minutes": 45 if code == "D1120" else 60, "priority": "needed",
                     "p_book": float(r.score) + (1 - float(r.score)) * lift["recall"],
-                    "reason": "overdue for a cleaning" + _why("unlikely to book on their own", r),
+                    "reason": "overdue for a cleaning"
+                    + _why("likely to book on their own" if getattr(r, "reasons_toward", -1) == 1
+                           else "unlikely to book on their own", r),
                 }
             )  # fmt: skip
         open_items = plan[plan["status"].isin(("proposed", "accepted"))]

@@ -14,11 +14,13 @@ cell number) and lets them overrule it when they know better.
 - Each XGBoost score splits exactly into one contribution per input (TreeSHAP, built into XGBoost): the
   contributions plus a base value add up to the score on the log-odds scale. The reasons are the inputs pushing
   hardest toward what the suggestion is about, so they are the model's own, not a story told after the fact
-- Direction per model: likely to miss, likely to leave and likely cosmetic interest are explained upward; recall
-  (outreach goes to the patients least likely to book on their own) downward. Treatment has no single direction
-  of interest, so each item is explained the way its score sits against the model's average: "what points to a
-  yes" or "what holds it back", stored with the reasons (`scores.reasons_toward`). Explained only upward, 6.5% of
-  the group office's open items had nothing worded to show: little points to a yes on an item unlikely to go ahead
+- Direction: each score is explained the way it sits against the model's average, up when above and down when
+  below, stored with the reasons (`scores.reasons_toward`). That lines up with the suggestions on its own: a visit
+  flagged at risk sits above average (why the chance of missing is high), a recall target below (why they are
+  unlikely to book on their own), and treatment either way ("what points to a yes" or "what holds it back"). The
+  huddle shows reasons only when they point the way its flag does. Explained in one fixed direction, a low-risk
+  visit had little to say about why its risk is high: 6.5% of the group office's treatment items and some hidden
+  offices' visits had no reasons at all
 - Worded from the patient's own value: "2 no-shows before", "8 months overdue for a cleaning", "about $410 out of
   pocket". A value with no sensible wording ("0 no-shows") is skipped, so a reason always reads as a reason
 - Top 3 per score, stored with the score (`scores.reasons`) every night

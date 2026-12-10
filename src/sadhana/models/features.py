@@ -61,6 +61,21 @@ def load(conn: Connection) -> dict[str, pd.DataFrame]:
     return {"patients": patients, "appointments": appts, "plan": plan}
 
 
+def office_cancelled(appts: pd.DataFrame, min_visits: int = 3) -> pd.Series:
+    """Visits the office cancelled, not the patient: three or more of one provider's visits cancelled the morning
+    of (a provider out sick, a storm closure), as practice software shows it. The forecast counts their hours as
+    lost. Tried as a model feature fix too (left out of the patient's cancellations and rebookings): it did not
+    move the office it was meant for and cost another a little, so the models still read them as before
+    (docs/29_m26_rebooking_realism.md)."""
+    out = pd.Series(False, index=appts.index)
+    if appts.empty:
+        return out
+    same = appts["status"].eq("cancelled") & appts["status_on"].eq(appts["date"])
+    n = appts[same].groupby(["date", "provider_id"])["appt_id"].transform("size")
+    out.loc[n.index] = n >= min_visits
+    return out
+
+
 def _payer_type(payer: pd.Series) -> pd.Series:
     return np.select(
         [payer.eq("Cash"), payer.str.contains("Medicaid", na=False)], ["cash", "medicaid"], default="insured"

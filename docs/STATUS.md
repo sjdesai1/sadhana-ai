@@ -123,6 +123,8 @@ Hidden test offices: see `docs/03_m2_simulator.md`, part 5.
 - Vertical-neutral naming (customer, resource, optional payer) before adding a second vertical
 - Office configs' `active_patients` now means patients on file at the start; rename when convenient
 - Small offices: pool model training across offices (pooled priors) so a solo office borrows strength
+- Open since the realism work (docs/29_m26_rebooking_realism.md): the hidden UES boutique office fails its
+  missed-visit, lapse-ranking and forecast checks; to be studied on a small-office demo scenario, not on it
 - Vertical order and pricing: `docs/strategy/roadmap.md`. Reservation-based restaurants and ticketing stay parked
   (platform lock-in); POS-based restaurants, bars and retail come after the appointment verticals
 - Messaging after a text STOP: email only for visit confirmations (decision 0011); review with counsel before

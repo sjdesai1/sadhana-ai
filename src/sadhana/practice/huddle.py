@@ -303,15 +303,17 @@ def _released_holds(conn: Connection, day: date) -> list[Row]:
 
 
 def _reasons(conn: Connection, models: tuple[str, ...]) -> dict[tuple[str, str], list[str]]:
-    """(model, entity) to the score's top reasons in plain words, as the nightly models wrote them."""
+    """(model, entity) to the score's top reasons in plain words, as the nightly models wrote them, where they
+    explain why the score is high."""
     return {
         (r["model"], r["entity_id"]): json.loads(r["reasons"])
         for r in _rows(
             conn,
-            "SELECT model, entity_id, reasons FROM scores WHERE model = ANY(:m) AND reasons IS NOT NULL",
+            "SELECT model, entity_id, reasons FROM scores WHERE model = ANY(:m) AND reasons IS NOT NULL "
+            "AND coalesce(reasons_toward, 1) = 1",
             {"m": list(models)},
         )
-    }
+    }  # flags here are all about a high score: only reasons for why it is high
 
 
 def cosmetic_codes(configs_dir: Path) -> list[str]:

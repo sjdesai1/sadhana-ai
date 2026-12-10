@@ -5,9 +5,10 @@ the contributions plus a base value add up to the score on the log-odds scale). 
 pushing hardest toward what the suggestion is about, worded from the patient's own value: "2 no-shows before",
 "8 months overdue for a cleaning".
 
-- Direction: `toward=+1` explains a high score (likely to miss, likely to leave); `toward=-1` a low one (unlikely to
-  book a cleaning on their own, which is why outreach goes to them). Treatment is explained the way each score
-  sits against the model's average: what points to a yes, or what holds it back
+- Direction: each score is explained the way it sits against the model's average (the base value), up when above,
+  down when below, and the direction is stored with the reasons. That lines up with the suggestions on its own: a
+  visit flagged at risk sits above average (why the chance of missing is high), a recall target below (why they
+  are unlikely to book on their own), and treatment either way (what points to a yes, or what holds it back)
 - Only inputs with wording are shown (configs/reasons.json). Who the patient is (age, how they pay) is never shown
   as a reason, even where it is a model input; a value with no sensible wording ("0 no-shows") is skipped
 - Reasons never go to a patient
@@ -104,10 +105,9 @@ def explain(
 def explain_either_way(
     clf: XGBClassifier, rows: pd.DataFrame, feats: list[str], top_n: int | None = None
 ) -> tuple[list[list[str]], list[int]]:
-    """For a score with no single direction of interest (will they go ahead with this treatment): explained the
-    way it sits against the model's average, up when above (what points to a yes), down when below (what holds it
-    back). Returns the reasons and the direction used for each row; a row with nothing worded that way is
-    explained the other way, and labeled so."""
+    """Each score explained the way it sits against the model's average: up when above, down when below. Returns
+    the reasons and the direction used for each row; a row with nothing worded that way is explained the other
+    way, and labeled so."""
     contrib = contributions(clf, rows, feats)
     toward = np.where(contrib.sum(axis=1) >= 0, 1, -1)
     up, down = explain(clf, rows, feats, 1, top_n), explain(clf, rows, feats, -1, top_n)
