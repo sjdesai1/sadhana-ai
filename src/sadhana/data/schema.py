@@ -351,6 +351,19 @@ year_end_checkups = Table(  # Oct-Dec: patients who can still use this year's co
     Column("visit_value", MONEY),  # a cleaning and exam at the office's fees
 )
 
+win_back_list = Table(  # patients gone 18 months or more, ranked by what they are worth if they come back
+    "win_back_list",
+    metadata,
+    _office(),
+    Column("patient_id", String(16), primary_key=True),
+    Column("last_visit", Date),
+    Column("months_gone", Integer),
+    Column("annual_value", MONEY),  # margin a year while they were coming in
+    Column("value_if_back", MONEY),  # over the next years, weighted by the chance they stay
+    Column("open_items", Integer),  # diagnosed treatment not done (for the desk, never in a message)
+    Column("reason", Text),
+)
+
 year_end_notes = Table(  # for the dentist on the day's schedule: benefits left and diagnosed work not booked
     "year_end_notes",
     metadata,

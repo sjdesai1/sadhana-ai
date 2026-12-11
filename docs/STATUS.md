@@ -77,7 +77,7 @@ Stage 1, before demo mode (product v1). Each item adds its own scorecard checks 
 18. Done (docs/28_m25_exam_routing.md): Doctor exam routing during hygiene visits
 19. Done (docs/30_m27_reason_codes.md): Reason codes: every suggestion shows its top reasons in plain words
 20. Done (docs/29_m26_rebooking_realism.md): Closure rebooking: a storm closure rebooks everyone affected in one go, and a provider out sick
-21. Win-back for lapsed patients: no visit in 18 months or more, a "come back in" cleaning campaign with its own
+21. Done (docs/31_m28_win_back.md): Win-back for lapsed patients: no visit in 18 months or more, a "come back in" cleaning campaign with its own
     holdout and measured lift, ranked by lifetime value; patients the office marked as gone are never contacted
 22. Review requests: a text after a completed visit asking for a Google review; every patient asked, never only
     the happy ones (Google bans review gating); no reply from the office that confirms someone is a patient

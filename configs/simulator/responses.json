@@ -4,12 +4,16 @@
   "window_days": 14,
   "natural": {
     "recall_scale": 0.3,
+    "win_back_scale": 0.06,
+    "win_back_note": "Patients gone 18 months or more rarely come back on their own in a two-week window; those who really left (moved, switched dentists) never do",
     "treatment_scale": 0.25,
     "note": "chance of booking in the window with no outreach: recall_compliance x scale, or trust x (1 - price_sensitivity / 2) x scale"
   },
   "lift": {
     "recall": 0.15,
     "treatment": 0.07,
+    "win_back": 0.15,
+    "win_back_note": "Before the lapsed-segment factor (0.5) and the left-for-good share: reactivation campaigns bring back a few percent of a lapsed list (docs/31_m28_win_back.md)",
     "slot_offer_factor": 1.3,
     "segment_factor": {
       "new": 1.0,

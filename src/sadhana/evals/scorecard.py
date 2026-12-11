@@ -60,7 +60,8 @@ TRUTH_FIELDS = ("no_show_rate", "late_cancel_rate", "recall_compliance", "text_r
 INFO_ROWS = [
     "payers_flagged", "missed_visit_rate", "plan_offers", "plan_expected_value", "overbook_slots", "messages",
     "opt_outs", "booked_by_text", "refilled", "recall_lift_true", "recall_lift_measured", "treatment_lift_true",
-    "treatment_lift_measured", "utilization_90d", "utilization_90d_with_outreach", "outreach_value_90d",
+    "treatment_lift_measured", "win_back_lift_true", "win_back_lift_measured", "win_back_list",
+    "win_back_messaged_archived", "utilization_90d", "utilization_90d_with_outreach", "outreach_value_90d",
 ]  # fmt: skip
 
 
@@ -205,7 +206,7 @@ def _outreach_metrics(engine: Engine, label: str, sim_dir: Path, days: int, m: R
     cfg = responses.load_settings(settings.configs_dir)
     est = {e["lift_group"]: e for e in r.estimates if not e["segment"]}
     with office_session(engine, label) as conn:
-        for group in ("recall", "treatment"):
+        for group in ("recall", "treatment", "win_back"):
             if group in est:
                 true = responses.true_lift(conn, truth, cfg, group)
                 info[f"{group}_lift_true"] = round(true, 4)
@@ -214,6 +215,17 @@ def _outreach_metrics(engine: Engine, label: str, sim_dir: Path, days: int, m: R
                 se = (est[group]["ci_high"] - est[group]["ci_low"]) / (2 * 1.96)
                 info[f"{group}_lift_covered"] = bool(est[group]["ci_low"] <= true <= est[group]["ci_high"])
                 m[f"outreach.{group}_lift_error_in_se"] = abs(est[group]["lift"] - true) / se if se else None
+        # win-back: never anyone the office marked as gone
+        info["win_back_list"] = int(conn.execute(text("SELECT count(*) FROM win_back_list")).scalar() or 0)
+        m["outreach.win_back_to_archived"] = info["win_back_messaged_archived"] = int(
+            conn.execute(
+                text(
+                    "SELECT count(*) FROM outreach_targets t JOIN patient_status s USING (patient_id) "
+                    "WHERE t.lift_group = 'win_back' AND s.status = 'archived'"
+                )
+            ).scalar()
+            or 0
+        )
         # by segment: each measured lift against the truth for that segment, where the holdout is big enough
         worst, segs = 0.0, {}
         for e in r.estimates:
@@ -454,7 +466,10 @@ def render(results: list[Row]) -> str:
                  f"{results[0]['seed'] if results else ''}.")  # fmt: skip
     lines += [f"- {r['label']} crashed: {r['error']}" for r in crashed]
     covered = [
-        r["info"][k] for r in results for k in ("recall_lift_covered", "treatment_lift_covered") if k in r["info"]
+        r["info"][k]
+        for r in results
+        for k in ("recall_lift_covered", "treatment_lift_covered", "win_back_lift_covered")
+        if k in r["info"]
     ]
     if covered:
         lines.append(f"Measured outreach lift: {sum(covered)} of {len(covered)} 95% intervals cover the hidden truth "
