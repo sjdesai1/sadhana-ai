@@ -116,6 +116,22 @@ class Scheduler:
     def book(self, patient_id: str, opt: Row, source: str, day: date, plan_id: str = "") -> str:
         d = date.fromisoformat(opt["date"]) if isinstance(opt["date"], str) else opt["date"]
         booking_id = f"b-{patient_id}-{d:%Y%m%d}-{_hhmm(opt['start']).replace(':', '')}"
+        taken = {
+            r[0]: r[1]
+            for r in self.conn.execute(
+                text(
+                    "SELECT b.booking_id, EXISTS (SELECT 1 FROM pending_bookings c WHERE c.kind = 'cancel' "
+                    "AND c.appt_id = b.booking_id) FROM pending_bookings b WHERE b.booking_id LIKE :b"
+                ),
+                {"b": booking_id + "%"},
+            )
+        }
+        if booking_id in taken and not taken[booking_id]:
+            return booking_id  # they already hold this exact time: booking it again changes nothing
+        n = 1
+        while booking_id in taken:  # their earlier booking at this time was cancelled: a new one, its own id
+            booking_id = f"{booking_id.split('~')[0]}~{n}"
+            n += 1
         self.conn.execute(
             insert(pending_bookings).values(
                 office_id=self.office["office_id"], booking_id=booking_id, kind="book", patient_id=patient_id,

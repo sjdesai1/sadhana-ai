@@ -17,7 +17,7 @@ from sadhana.data.schema import at_risk_visits, overbook_suggestions, slot_plan
 from sadhana.economics import observed
 from sadhana.economics.engine import inputs_for
 from sadhana.models import features
-from sadhana.optimizer import family, holds, insurance, new_year, reminders, same_day, year_end
+from sadhana.optimizer import family, holds, insurance, new_year, reminders, same_day, win_back, year_end
 from sadhana.optimizer.plan import AtRisk, Fill, Overbook, Planner, as_rows
 
 
@@ -36,6 +36,7 @@ class PlanResult:
     lift_source: dict[str, str] = field(default_factory=dict)
     year_end: dict[str, Any] = field(default_factory=dict)  # Oct-Dec: covered checkups, dentist notes, cosmetic
     new_year: dict[str, Any] = field(default_factory=dict)  # Dec-Feb: maxed out or put off, for new benefits
+    win_back: dict[str, Any] = field(default_factory=dict)  # gone 18 months or more, ranked by value if back
     insurance_waits: dict[str, Any] = field(default_factory=dict)  # visits held until insurance pays
     holds: dict[str, Any] = field(default_factory=dict)  # time kept back for emergencies and new patients
     reminders: dict[str, Any] = field(default_factory=dict)  # reminders by risk: tiers, texts, desk calls
@@ -65,6 +66,7 @@ class PlanResult:
             "lift_source": self.lift_source,
             "year_end": self.year_end,
             "new_year": self.new_year,
+            "win_back": self.win_back,
             "family_offers": sum(f.reason.startswith("family:") for f in self.fills),
             "same_day_offers": sum(f.reason.startswith("same_day:") for f in self.fills),
             "insurance_waits": self.insurance_waits,
@@ -242,4 +244,7 @@ def plan_office(engine: Engine, office_id: str, today: date) -> PlanResult:
         ny = new_year.build(conn, office, today, settings.configs_dir)
         new_year.save(conn, office_id, ny)
         result.new_year = ny.summary()
+        wb = win_back.build(conn, office, today, settings.configs_dir)
+        win_back.save(conn, office_id, wb)
+        result.win_back = wb.summary()
     return result

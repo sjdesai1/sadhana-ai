@@ -83,6 +83,13 @@ def main() -> None:
                 f"booked visits (${ye['notes_open_value']:,.0f} of diagnosed work not booked); "
                 f"{ye['cosmetic_for_review']} cosmetic items for the dentist to review"
             )
+        wb = s.get("win_back") or {}
+        if wb.get("patients"):
+            print(
+                f"  win-back: {wb['patients']:,} patients gone 18 months or more (archived never), worth about "
+                f"${wb['value_if_back']:,.0f} if they came back; the top 100 ${wb['top_100_value']:,.0f}; "
+                f"{wb['with_open_items']:,} have diagnosed work not done"
+            )
         q = forecast_office(engine, office_id, today).summary()
         empty = ", ".join(f"{w['week']} ({w['unfilled_hours']:.0f}h)" for w in q["emptiest_weeks"])
         print(

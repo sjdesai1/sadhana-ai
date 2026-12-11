@@ -139,6 +139,9 @@ class OutreachAgent:
         self.new_year_ids = set(self.new_year["patient_id"]) if len(self.new_year) else set()
         self.year_end = q("SELECT patient_id, due_from FROM year_end_checkups ORDER BY remaining DESC, patient_id")
         self.year_end_ids = set(self.year_end["patient_id"]) if len(self.year_end) else set()
+        # gone 18 months or more, most valuable first (optimizer/win_back.py); archived patients are never listed
+        self.win_back = q("SELECT patient_id FROM win_back_list ORDER BY value_if_back DESC, months_gone, patient_id")
+        self.win_back_days = json.loads((app_settings.configs_dir / "win_back.json").read_text())["retarget_days"]
         self.first_day = None
         self.uplift = uplift.trusted_scores(conn)
         if "recall" in self.uplift and len(self.recall):  # contact first the patients outreach moves most
@@ -170,7 +173,7 @@ class OutreachAgent:
                 {"d": day - timedelta(days=180)},  # booked by the agents: coming up, or seen in the last six months
             )
         }
-        return policy, recent | {(p, g) for p in done for g in ("recall", "treatment")}
+        return policy, recent | {(p, g) for p in done for g in ("recall", "treatment", "win_back")}
 
     def segment(self, patient_id: str, day: date) -> str:
         """New (first visit within a year, or two visits or fewer), lapsed (no visit in 18 months) or established."""
@@ -232,6 +235,23 @@ class OutreachAgent:
             before = len(out)
             add(r.patient_id, "recall", "recall", f"recall-{r.patient_id}")
             n += len(out) - before
+        if len(self.win_back) and limit.get("win_back", 0):
+            asked = {  # one win-back message per patient every six months at most, held out or not
+                p
+                for (p,) in self.conn.execute(
+                    text("SELECT patient_id FROM outreach_targets WHERE lift_group = 'win_back' AND targeted_on > :d"),
+                    {"d": day - timedelta(days=self.win_back_days)},
+                )
+            }
+            n = 0
+            for r in self.win_back.itertuples():
+                if n >= limit["win_back"]:
+                    break
+                if r.patient_id in asked:
+                    continue
+                before = len(out)
+                add(r.patient_id, "win_back", "win_back", f"winback-{r.patient_id}")
+                n += len(out) - before
         return out
 
     def _body(self, t: Target, channel: str) -> str:

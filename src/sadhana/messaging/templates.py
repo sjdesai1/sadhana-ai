@@ -16,6 +16,12 @@ TEMPLATES: dict[str, dict[str, str]] = {
         "en": "Hi, this is {office}. You're due for your cleaning and checkup. Reply YES and we'll find a time.",
         "es": "Hola, le escribe {office}. Ya le toca su limpieza y revisión. Responda SÍ y le buscamos una cita.",
     },
+    "win_back": {
+        "en": "Hi, this is {office}. It's been a while since your last visit and we'd love to see you again. "
+        "Reply YES and we'll find a time for a cleaning and checkup.",
+        "es": "Hola, le escribe {office}. Hace tiempo que no nos visita y nos encantaría volver a verle. Responda SÍ "
+        "y le buscamos una cita para su limpieza y revisión.",
+    },
     "slot_offer": {
         "en": "Hi, this is {office}. An opening came up on {day} at {time}. Reply YES to take it.",
         "es": "Hola, le escribe {office}. Se abrió un espacio el {day} a las {time}. Responda SÍ para tomarlo.",

@@ -1,0 +1,15 @@
+{
+  "note": "Win-back: patients with no visit in 18 months or more, asked to come back in for a cleaning and checkup. Its own holdout and measured lift (lift group win_back); ranked by what the patient is worth if they come back",
+  "enabled": true,
+  "min_months": 18,
+  "max_months": 60,
+  "max_months_note": "Past five years the phone number and the relationship are usually gone; the office's own list or a postcard is the better tool",
+  "retarget_days": 180,
+  "retarget_note": "One win-back message per patient every six months at most",
+  "years_if_back": 3,
+  "stay_if_back": 0.7,
+  "stay_note": "A patient who comes back after a long gap is less likely to stay than a regular; each later year weighted by this chance, and discounted 10% a year",
+  "discount": 0.9,
+  "cleanings_per_year_floor": 1,
+  "floor_note": "With no payments on file in their active years, value is at least one cleaning and exam a year at the office's fees"
+}

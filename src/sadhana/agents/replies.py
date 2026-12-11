@@ -1,7 +1,7 @@
 """The reply agent: answers a patient's text inside the approved templates, or hands it to the front desk.
 
 - "Yes" to a slot offer or refill: book it if it is still free; if not, say so and offer other times
-- "Yes" to recall or treatment follow-up: offer the next two openings; "1" or "2" books one
+- "Yes" to recall, win-back or treatment follow-up: offer the next two openings; "1" or "2" books one
 - "C" to a confirmation: confirmed. "R" or "can I do Tuesday instead?": cancel the visit, offer the freed slot
   to backups right away (refill), and offer the patient two new times
 - "WAIT" (offered with bookings more than two weeks out): join the list for an earlier time; when a slot opens
@@ -334,7 +334,7 @@ class ReplyDesk:
             return self._offer_times(contact, patient, visit, "", "reschedule_times")
         if (
             what == "accept"
-            and purpose in ("refill", "slot_offer", "recall", "treatment")
+            and purpose in ("refill", "slot_offer", "recall", "treatment", "win_back")
             and self._booked_today(patient)
         ):
             self.conn.execute(text("UPDATE refill_offers SET status = 'expired' WHERE patient_id = :p "
@@ -387,7 +387,7 @@ class ReplyDesk:
                     return key, fields
             visit = self.sched.visit(patient, last["code"] or "")
             return self._offer_times(contact, patient, visit, (row or {}).get("plan_id") or "", "taken")
-        if what == "accept" and purpose in ("recall", "treatment"):
+        if what == "accept" and purpose in ("recall", "treatment", "win_back"):
             plan_id = last["target_ref"] if purpose == "treatment" else ""
             return self._offer_times(contact, patient, self.sched.visit(patient, last["code"] or ""), plan_id,
                                      "offer_times")  # fmt: skip

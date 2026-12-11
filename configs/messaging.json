@@ -20,7 +20,8 @@
   },
   "daily_limit": {
     "treatment": 40,
-    "recall": 60
+    "recall": 60,
+    "win_back": 30
   },
   "new_year_outreach_months": [
     1,
@@ -41,7 +42,8 @@
     "slot_offer",
     "treatment",
     "recall",
-    "rebook"
+    "rebook",
+    "win_back"
   ],
   "cosmetic_codes": [
     "D9972",
@@ -51,7 +53,8 @@
   "lift_group": {
     "confirm": "confirm",
     "recall": "recall",
-    "treatment": "treatment"
+    "treatment": "treatment",
+    "win_back": "win_back"
   },
   "escalation": {
     "levels": [
@@ -184,5 +187,6 @@
   "uncapped_purposes": [
     "rebook"
   ],
-  "uncapped_note": "Moving a visit the office had to cancel (a closure, a provider out) is not outreach: it is not held to the weekly caps, and after STOP it may go by email; opt-outs and consent still apply"
+  "uncapped_note": "Moving a visit the office had to cancel (a closure, a provider out) is not outreach: it is not held to the weekly caps, and after STOP it may go by email; opt-outs and consent still apply",
+  "win_back_note": "Win-back is a cleaning and checkup reminder to the office's own patients (care), sent only where text or email consent is on file; review with counsel before launch, as for all outreach after a long gap"
 }

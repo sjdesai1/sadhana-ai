@@ -30,8 +30,17 @@ Row = dict[str, Any]
 
 
 def load_truth(sim_dir: Path) -> dict[str, Row]:
+    """Each patient's hidden traits, plus whether they have really left (moved, switched dentists) even when the
+    office does not know: a text cannot bring them back."""
     with (sim_dir / "truth.csv").open(newline="") as f:
-        return {r["patient_id"]: {k: _num(v) for k, v in r.items()} for r in csv.DictReader(f)}
+        truth = {r["patient_id"]: {k: _num(v) for k, v in r.items()} for r in csv.DictReader(f)}
+    flows = sim_dir / "flow_truth.csv"
+    if flows.exists():
+        with flows.open(newline="") as f:
+            for r in csv.DictReader(f):
+                if r["patient_id"] in truth:
+                    truth[r["patient_id"]]["left_on"] = r.get("left_on") or ""
+    return truth
 
 
 def _num(v: str) -> Any:
@@ -58,6 +67,11 @@ def chances(t: Row, purpose: str, group: str, channel: str, cfg: Row, segment: s
     if group == "recall":
         base = t["recall_compliance"] * nat["recall_scale"]
         effect = lift["recall"]
+    elif group == "win_back":
+        if t.get("left_on"):
+            return 0.0, 0.0  # moved away or switched dentists: no message brings them back
+        base = t["recall_compliance"] * nat["win_back_scale"]
+        effect = lift["win_back"]
     else:
         base = t["trust_baseline"] * (1 - t["price_sensitivity"] / 2) * nat["treatment_scale"]
         effect = lift["treatment"] * (1.4 - t["price_sensitivity"])
