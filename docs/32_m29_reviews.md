@@ -11,8 +11,8 @@ Google review. Code: `agents/outreach.py` (`_review_requests`), replies in `agen
   it makes the office's rating a lie
 - No incentive, ever: no discount, gift, raffle or credit for a review
 - Once a year per contact at most. A guardian with two children seen is asked once
-- Sent on the first send day after the visit (visits completed in the last three days) when the patient has no
-  other message that day: care messages go first, and the usual caps, quiet hours, consent and opt-outs apply.
+- Sent on the first send day after the visit, within a week of it, when the patient has no other message that
+  day: care messages go first, and the usual caps, quiet hours, consent and opt-outs apply.
   Never a phone call
 - The text: "Thank you for visiting {office}. If you have a minute, a Google review helps others find us: {link}"
   (Spanish too). It says nothing about the visit or the care
@@ -29,8 +29,10 @@ Google review. Code: `agents/outreach.py` (`_review_requests`), replies in `agen
 
 ## Scorecard checks
 
-- `reviews.reachable_asked_share` at least 90%: of the patients seen before the pilot whom the office can text or
-  email, nearly all are asked (the rest only when caps or an opt-out got in the way); a gating rule would fail it
+- `reviews.reachable_asked_share` at least 90%: of the patients seen in the week before the pilot whom the office
+  can text or email and who did not opt out, nearly all are asked (the rest only when caps filled the whole week);
+  a gating rule would fail it. With a three-day window, two scenarios with extra confirmation texts lost 13% and
+  20% of patients to caps, so the window is a week
 - `reviews.asked_twice_in_a_year` 0
 - Offices without a review link (the hidden offices' configs have none and are not edited) report n/a
 

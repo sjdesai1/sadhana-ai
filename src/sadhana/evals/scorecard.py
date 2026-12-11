@@ -218,8 +218,8 @@ def _review_metrics(conn: Connection, m: Row, info: Row) -> None:
         )
         if p in patients
     ]
-    q_stopped = text("SELECT contact_id, channel FROM opt_outs WHERE opted_out_on < :d")
-    stopped_before = {(c, ch) for c, ch in conn.execute(q_stopped, {"d": first})}
+    # an opt-out at any point in the pilot can rightly stop a request, so those contacts are not counted against it
+    stopped_before = {(c, ch) for c, ch in conn.execute(text("SELECT contact_id, channel FROM opt_outs"))}
     reachable = set()
     for p in seen:
         c = policy.contact_for(p, first)
