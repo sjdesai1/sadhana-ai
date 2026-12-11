@@ -2,6 +2,8 @@
   "source": "Hidden: how simulated patients respond to outreach. The product never reads this; it only sees replies, opt-outs and bookings",
   "benchmarks": "Tuned in docs/12_benchmarks.md: text reminders raise attendance about 11 points (Cochrane CD007458); outreach to overdue patients moves a similar amount; SMS opt-outs about 0.5% per send (Postscript)",
   "window_days": 14,
+  "review_reply": 0.03,
+  "review_reply_note": "Share of patients who text back after a review request (a thank-you); the rest either review on Google or do nothing, which the simulator does not model",
   "natural": {
     "recall_scale": 0.3,
     "win_back_scale": 0.06,

@@ -22,6 +22,11 @@ TEMPLATES: dict[str, dict[str, str]] = {
         "es": "Hola, le escribe {office}. Hace tiempo que no nos visita y nos encantaría volver a verle. Responda SÍ "
         "y le buscamos una cita para su limpieza y revisión.",
     },
+    "review": {
+        "en": "Thank you for visiting {office}. If you have a minute, a Google review helps others find us: {link}",
+        "es": "Gracias por visitar {office}. Si tiene un minuto, una reseña en Google ayuda a otros a encontrarnos: "
+        "{link}",
+    },
     "slot_offer": {
         "en": "Hi, this is {office}. An opening came up on {day} at {time}. Reply YES to take it.",
         "es": "Hola, le escribe {office}. Se abrió un espacio el {day} a las {time}. Responda SÍ para tomarlo.",

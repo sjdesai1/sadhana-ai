@@ -43,7 +43,8 @@
     "treatment",
     "recall",
     "rebook",
-    "win_back"
+    "win_back",
+    "review"
   ],
   "cosmetic_codes": [
     "D9972",
@@ -188,5 +189,6 @@
     "rebook"
   ],
   "uncapped_note": "Moving a visit the office had to cancel (a closure, a provider out) is not outreach: it is not held to the weekly caps, and after STOP it may go by email; opt-outs and consent still apply",
-  "win_back_note": "Win-back is a cleaning and checkup reminder to the office's own patients (care), sent only where text or email consent is on file; review with counsel before launch, as for all outreach after a long gap"
+  "win_back_note": "Win-back is a cleaning and checkup reminder to the office's own patients (care), sent only where text or email consent is on file; review with counsel before launch, as for all outreach after a long gap",
+  "review_note": "Review requests are informational texts to the office's own patients after a visit, sent only with consent on file and never as a call; review with counsel before launch"
 }

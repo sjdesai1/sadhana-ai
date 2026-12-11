@@ -1,0 +1,8 @@
+{
+  "note": "Review requests: after a completed visit, one text (or email) asking for a Google review. Every patient seen is asked: no score, survey, sentiment or reply decides who is asked (review gating is against Google's policy and the FTC's rule on consumer reviews). No incentive is ever offered",
+  "enabled": true,
+  "within_days": 7,
+  "within_note": "Visits completed in the last week; the request goes on the first send day the patient has no other message (care messages go first), so a busy few days does not lose them",
+  "once_per_days": 365,
+  "once_note": "At most one request per contact a year: a guardian with two children seen asks once"
+}

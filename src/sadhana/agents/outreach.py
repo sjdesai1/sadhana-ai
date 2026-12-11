@@ -142,6 +142,7 @@ class OutreachAgent:
         # gone 18 months or more, most valuable first (optimizer/win_back.py); archived patients are never listed
         self.win_back = q("SELECT patient_id FROM win_back_list ORDER BY value_if_back DESC, months_gone, patient_id")
         self.win_back_days = json.loads((app_settings.configs_dir / "win_back.json").read_text())["retarget_days"]
+        self.review_cfg = json.loads((app_settings.configs_dir / "reviews.json").read_text())
         self.first_day = None
         self.uplift = uplift.trusted_scores(conn)
         if "recall" in self.uplift and len(self.recall):  # contact first the patients outreach moves most
@@ -344,8 +345,63 @@ class OutreachAgent:
             self.conn.execute(insert(outreach_targets), target_rows)
         if sent_rows:
             self.conn.execute(insert(messages), sent_rows)
+        self._review_requests(day, policy)
         self._day_before_calls(day)
         return targets
+
+    def _review_requests(self, day: date, policy: Policy) -> None:
+        """A Google review request after a completed visit. Every patient seen is asked: no score, survey, mood or
+        reply decides who (review gating breaks Google's policy and the FTC's rule), and no incentive is offered.
+        Once a year per contact at most, sent last in the day so care messages go first, and never as a call."""
+        cfg, url = self.review_cfg, self.office.get("review_url")
+        if not cfg["enabled"] or not url:
+            return
+        seen = self.conn.execute(
+            text(
+                "SELECT DISTINCT ON (patient_id) patient_id, appt_id FROM appointments WHERE status = 'completed' "
+                "AND date >= :a AND date < :d ORDER BY patient_id, date DESC, appt_id"
+            ),
+            {"a": day - timedelta(days=cfg["within_days"]), "d": day},
+        ).all()
+        asked = {
+            c
+            for (c,) in self.conn.execute(
+                text("SELECT DISTINCT contact_id FROM messages WHERE kind = 'review' AND sent_on > :d"),
+                {"d": day - timedelta(days=cfg["once_per_days"])},
+            )
+        }
+        name = self.office.get("name", "your dental office")
+        rows = []
+        for pid, appt in seen:
+            if pid not in self.patients:
+                continue
+            contact, d = policy.decide(pid, "review", day)
+            if contact in asked or d.status != "messaged":
+                continue  # blocked (opted out, no consent, caps) or a call: nobody is phoned to ask for a review
+            asked.add(contact)
+            policy.remember(contact, day)
+            lang = self.patients[contact].get("language")
+            body = render("review", lang, d.channel, office=name, link=url,
+                          unsubscribe=f"https://example.invalid/u/{contact}")  # fmt: skip
+            rows.append(
+                {
+                    "office_id": self.office["office_id"],
+                    "message_id": f"m-review-{appt}",
+                    "target_id": None,
+                    "kind": "review",
+                    "ref_id": appt,
+                    "patient_id": pid,
+                    "contact_id": contact,
+                    "channel": d.channel,
+                    "language": lang,
+                    "body": body,
+                    "sent_on": day,
+                    "sent_at": time.fromisoformat(self.s["send_at"]),
+                    "status": "sent",
+                }
+            )
+        if rows:
+            self.conn.execute(insert(messages), rows)
 
     def _day_before_calls(self, day: date) -> None:
         """The day before, a texted visit with no reply is rescored (no reply makes a miss more likely); likely
