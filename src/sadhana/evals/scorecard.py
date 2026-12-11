@@ -32,10 +32,10 @@ import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
 from sklearn.metrics import roc_auc_score
-from sqlalchemy import Engine, text
+from sqlalchemy import Connection, Engine, text
 
 from sadhana.agents import reply_signal, uplift
-from sadhana.agents.outreach import in_holdout
+from sadhana.agents.outreach import in_holdout, load_patients, load_policy
 from sadhana.agents.run import OUTREACH_TABLES, run_outreach
 from sadhana.config import settings
 from sadhana.data.db import office_session
@@ -200,6 +200,48 @@ def _model_metrics(engine: Engine, label: str, sim: Sim, m: Row) -> None:
     m["models.protected_inputs"] = sum(1 for f in feats if any(p in f for p in PROTECTED))
 
 
+def _review_metrics(conn: Connection, m: Row, info: Row) -> None:
+    rcfg = json.loads((settings.configs_dir / "reviews.json").read_text())
+    msg = json.loads((settings.configs_dir / "messaging.json").read_text())
+    first = conn.execute(text("SELECT min(sent_on) FROM messages WHERE kind <> 'reply'")).scalar()
+    if first is None:
+        return
+    patients = load_patients(conn)
+    policy = load_policy(conn, msg, patients, first)
+    seen = [
+        p
+        for (p,) in conn.execute(
+            text(
+                "SELECT DISTINCT patient_id FROM appointments WHERE status = 'completed' AND date >= :a AND date < :d"
+            ),
+            {"a": first - timedelta(days=rcfg["within_days"]), "d": first},
+        )
+        if p in patients
+    ]
+    q_stopped = text("SELECT contact_id, channel FROM opt_outs WHERE opted_out_on < :d")
+    stopped_before = {(c, ch) for c, ch in conn.execute(q_stopped, {"d": first})}
+    reachable = set()
+    for p in seen:
+        c = policy.contact_for(p, first)
+        r = patients[c]
+        texts = r.get("phone_type") == "cell" and r.get("sms_consent") and (c, "sms") not in stopped_before
+        if texts or (r.get("email_on_file") and (c, "email") not in stopped_before):
+            reachable.add(c)
+    asked = {c for (c,) in conn.execute(text("SELECT DISTINCT contact_id FROM messages WHERE kind = 'review'"))}
+    info["reviews_asked"] = len(asked)
+    m["reviews.reachable_asked_share"] = len(reachable & asked) / len(reachable) if reachable else None
+    m["reviews.asked_twice_in_a_year"] = int(
+        conn.execute(
+            text(
+                "SELECT count(*) FROM (SELECT contact_id FROM messages WHERE kind = 'review' GROUP BY 1 "
+                "HAVING count(*) > 1 AND max(sent_on) - min(sent_on) < :y) x"
+            ),
+            {"y": rcfg["once_per_days"]},
+        ).scalar()
+        or 0
+    )
+
+
 def _outreach_metrics(engine: Engine, label: str, sim_dir: Path, days: int, m: Row, info: Row) -> None:
     r = run_outreach(engine, label, SIM_TODAY, days, sim_dir)
     truth = responses.load_truth(sim_dir)
@@ -226,6 +268,12 @@ def _outreach_metrics(engine: Engine, label: str, sim_dir: Path, days: int, m: R
             ).scalar()
             or 0
         )
+        # review requests: everyone seen and reachable is asked (no gating), and nobody twice in a year
+        office = conn.execute(
+            text("SELECT config FROM sadhana_meta.offices WHERE office_id = :o"), {"o": label}
+        ).scalar_one()
+        if office.get("review_url"):
+            _review_metrics(conn, m, info)
         # by segment: each measured lift against the truth for that segment, where the holdout is big enough
         worst, segs = 0.0, {}
         for e in r.estimates:

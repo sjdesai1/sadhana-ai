@@ -211,6 +211,19 @@ class ReplyDesk:
         )
         return dict(r) if r else None
 
+    def _latest_kind(self, contact: str) -> str:
+        """What the office last sent this contact (outreach, refill, rebook, review), replies aside."""
+        return (
+            self.conn.execute(
+                text(
+                    "SELECT kind FROM messages WHERE contact_id = :c AND coalesce(kind, '') <> 'reply' "
+                    "ORDER BY sent_on DESC, (kind = 'review'), message_id DESC LIMIT 1"  # same day: the other wins
+                ),
+                {"c": contact},
+            ).scalar()
+            or ""
+        )
+
     def _booked_today(self, patient: str) -> bool:
         """They already booked (or moved up) by text today: a later yes must not book a second time."""
         return bool(
@@ -270,6 +283,11 @@ class ReplyDesk:
         if (contact, channel) in self.policy.opt_outs:
             desk.add(self.conn, self.office["office_id"], self.s, "needs_reply", contact,
                      f"Message from someone who opted out of {channel}: {body[:120]}", self.day, contact)  # fmt: skip
+            return {**res, "intent": what, "auto_reply": ""}
+        if self._latest_kind(contact) == "review":  # a reply to a review request: a person reads it, no auto-reply
+            desk.add(self.conn, self.office["office_id"], self.s, "needs_reply", contact,
+                     f"Reply to a review request: {body[:160]}", self.day, contact)  # fmt: skip
+            self._count("review_reply")
             return {**res, "intent": what, "auto_reply": ""}
         key, fields = self._dispatch(contact, what, body)
         reply = self._send(contact, (self._last(contact) or {}).get("patient_id") or contact, channel, key, lang,

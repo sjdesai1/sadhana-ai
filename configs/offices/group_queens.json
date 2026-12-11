@@ -1,6 +1,7 @@
 {
   "office_id": "group_queens",
   "name": "Demo Group Practice, Queens",
+  "review_url": "https://example.invalid/review/group-queens",
   "state": "NY",
   "location": {
     "note": "Where the office is: for the market report only. Area data describes the office's market, never a patient",

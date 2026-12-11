@@ -179,6 +179,21 @@ def respond(
     if rows:
         conn.execute(insert(outreach_results), rows)
 
+    # review requests: a few opt out, a few write back (a person at the desk reads it); whether they post a review
+    # happens on Google and is not simulated
+    for contact_id, channel in conn.execute(
+        text("SELECT contact_id, channel FROM messages WHERE kind = 'review' AND sent_on = :d ORDER BY message_id"),
+        {"d": day},
+    ).all():
+        who = truth.get(contact_id)
+        if who is None:
+            continue
+        if rng.random() < (cfg["opt_out"]["sms_base"] if channel == "sms" else cfg["opt_out"]["email_base"]):
+            agent.receive(contact_id, channel, "STOP" if channel == "sms" else "unsubscribe")
+            stops += 1
+        elif channel == "sms" and rng.random() < cfg["review_reply"]:
+            agent.receive(contact_id, "sms", rng.choice(["Thanks!", "Will do", "Thank you, great visit"]))
+
     # patients whose visit the office had to move pick one of the two new times
     for contact_id, channel in conn.execute(
         text("SELECT contact_id, channel FROM messages WHERE kind = 'rebook' AND sent_on = :d ORDER BY message_id"),
