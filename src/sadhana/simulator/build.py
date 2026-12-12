@@ -52,11 +52,13 @@ def simulate(
     seed: int = 42,
     scenarios: list[str] | None = None,
     overrides: dict[str, Any] | None = None,
+    simulation: dict[str, Any] | None = None,
 ) -> Sim:
     """Build one office. `scenarios` (recession, payer_cut, competitor) and `overrides` (stress settings, any
-    clock.json value) are added to what the office config already asks for."""
+    clock.json value) are added to what the office config already asks for; `simulation` replaces values in its
+    simulation block (the patient population: how many, which neighborhood's mix) for a study run."""
     office = load_office(office_id, configs_dir)
-    sim_cfg = dict(office.get("simulation", {}))
+    sim_cfg = {**office.get("simulation", {}), **(simulation or {})}
     if scenarios:
         sim_cfg["scenarios"] = [*sim_cfg.get("scenarios", []), *scenarios]
     if overrides:

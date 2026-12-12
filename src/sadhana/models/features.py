@@ -389,10 +389,13 @@ def treatment_frame(
     payer = data["patients"].set_index("patient_id")["payer"]
     rows = rows.merge(static, on="patient_id", how="left")
     rows["payer"] = rows["patient_id"].map(payer)
-    last_known = appts["booked_on"].max()
+    first_known, last_known = appts["booked_on"].min(), appts["booked_on"].max()
     window_end = rows["diagnosed_on"] + pd.Timedelta(days=BOOK_WITHIN_DAYS)
     done = rows["first_booked_on"].notna() & (rows["first_booked_on"] <= window_end)
-    rows["booked"] = np.where(window_end <= last_known, done.astype(float), np.nan)
+    # no label before the appointment history starts: a booking for a plan older than the export is not in it, so
+    # the plan would read as never booked (every item before the history read "no" in the small-office study)
+    seen = (window_end <= last_known) & (rows["diagnosed_on"] >= first_known)
+    rows["booked"] = np.where(seen, done.astype(float), np.nan)
     # what the patient saw at diagnosis
     rows["fee"] = rows["code"].map(fees).fillna(0.0)
     keys = zip(rows["payer"], rows["code"], rows["fee"], strict=True)

@@ -208,13 +208,25 @@ def _review_metrics(conn: Connection, m: Row, info: Row) -> None:
         return
     patients = load_patients(conn)
     policy = load_policy(conn, msg, patients, first)
+    since = conn.execute(
+        text(
+            "SELECT min(date) FROM (SELECT DISTINCT date FROM appointments WHERE status = 'completed' AND date < :d "
+            "ORDER BY date DESC LIMIT 2) x"
+        ),
+        {"d": first},
+    ).scalar()
+    if since is None:
+        return
     seen = [
         p
         for (p,) in conn.execute(
             text(
                 "SELECT DISTINCT patient_id FROM appointments WHERE status = 'completed' AND date >= :a AND date < :d"
             ),
-            {"a": first - timedelta(days=rcfg["within_days"]), "d": first},
+            # patients whose whole week to be asked falls in the pilot: seen on the office's last two open days
+            # before it starts (one seen a week before has a single send day left, which a treatment follow-up that
+            # day uses up)
+            {"a": since, "d": first},
         )
         if p in patients
     ]
@@ -438,9 +450,11 @@ def _expected_payer_cuts(office: str, run: Row) -> set[str]:
 def run_one(engine: Engine, run: Row, cfg: Row, out_root: Path, seed: int | None = None) -> Row:
     seed = cfg["seed"] if seed is None else seed
     label, office = run["label"], run["office"]
-    sim = simulate(office, settings.configs_dir, seed, run.get("scenarios"), run.get("overrides"))
+    sim = simulate(
+        office, settings.configs_dir, seed, run.get("scenarios"), run.get("overrides"), run.get("simulation")
+    )
     sim_dir = write(sim, out_root / label / "sim")
-    note = ", ".join(run.get("scenarios", [])) or ("stress" if run.get("overrides") else "")
+    note = ", ".join(run.get("scenarios", [])) or ("stress" if run.get("overrides") or run.get("simulation") else "")
     sync_office(engine, EvalAdapter(label, office, sim_dir, settings.configs_dir, note))
     with office_session(engine, label) as conn:  # a fresh simulation: earlier agent activity no longer applies
         for t in OUTREACH_TABLES:

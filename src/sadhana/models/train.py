@@ -70,11 +70,16 @@ class Predictor:
         z = _logit(self._raw(rows)).reshape(-1, 1)
         lr = LogisticRegression(C=1e6).fit(z, y)
         a, b = float(lr.coef_[0][0]), float(lr.intercept_[0])
-        if a < 0.2:
+        if a < 0.2 or len(y) < RECAL_SLOPE_MIN_ROWS:
             # a flat or negative slope on a small window would flatten or flip the model's ranking (found by the
-            # scorecard); keep the ranking and only shift the level to the recent rate
+            # scorecard), and a slope needs far more rows than a level: below that, keep the ranking and only shift
+            # the level to the recent rate (137 recent items fit a slope of 1.2 that made calibration worse)
             a, b = 1.0, float(_logit(np.array([y.mean()]))[0] - np.mean(z))
-        self.a, self.b = a, b
+        # an unregularized fit on a few hundred recent rows can stretch every score to the extremes (the small
+        # practice's treatment model: calibration error 0.21 on about 150 rows). Pulled toward no change in
+        # proportion to how little it saw: thousands of rows keep nearly all of the refit, 150 about a quarter
+        w = len(y) / (len(y) + RECAL_PRIOR_ROWS)
+        self.a, self.b = 1 + w * (a - 1), w * b
 
     def __call__(self, rows: pd.DataFrame) -> np.ndarray:
         if len(rows) == 0:
@@ -272,7 +277,20 @@ COSMETIC_PARAMS = {**{k: v for k, v in PARAMS.items() if k != "early_stopping_ro
 # Used only where it clearly beats a coin flip at this office (out of fold); below that its flags would be noise in
 # front of the dentist. Found by the scorecard: an office with few opted-in patients got a weak model that still
 # flagged visits. The fix is this gate, not a lower bar on the scorecard
-COSMETIC_MIN = {"rows": 60, "each_class": 10, "auc": 0.6}
+# A small office tests on a few hundred patients, where a weak model can reach 0.6 by luck (the small-practice demo
+# office tested at 0.607 on 336 patients; its true AUC was 0.54). So it must also be clearly above 0.55: the AUC's
+# lower 95% one-sided bound (Hanley and McNeil's standard error) at least `floor`
+RECAL_PRIOR_ROWS = 400  # how much a recent-window refit has to see before it is trusted over the trained model
+RECAL_SLOPE_MIN_ROWS = 500  # below this, the refit only moves the level, never the slope
+
+COSMETIC_MIN = {"rows": 60, "each_class": 10, "auc": 0.6, "floor": 0.55, "z": 1.645}
+
+
+def auc_se(auc: float, n_pos: int, n_neg: int) -> float:
+    """Standard error of an AUC (Hanley and McNeil, 1982): wide when there are few of either class."""
+    q1, q2 = auc / (2 - auc), 2 * auc**2 / (1 + auc)
+    var = (auc * (1 - auc) + (n_pos - 1) * (q1 - auc**2) + (n_neg - 1) * (q2 - auc**2)) / max(n_pos * n_neg, 1)
+    return float(np.sqrt(max(var, 0.0)))
 
 
 def train_cosmetic_interest(data: dict[str, pd.DataFrame], today: date, ctx: dict | None = None) -> ModelResult | None:
@@ -307,7 +325,8 @@ def train_cosmetic_interest(data: dict[str, pd.DataFrame], today: date, ctx: dic
          "reasons": why, "reasons_toward": way}
     )  # fmt: skip
     auc = float(roc_auc_score(y, oof))
-    in_use = auc >= COSMETIC_MIN["auc"]
+    low = auc - COSMETIC_MIN["z"] * auc_se(auc, int(y.sum()), int(len(y) - y.sum()))
+    in_use = auc >= COSMETIC_MIN["auc"] and low >= COSMETIC_MIN["floor"]
     if not in_use:
         scores = scores.iloc[0:0]
     return ModelResult(
