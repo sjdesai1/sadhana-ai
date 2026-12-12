@@ -1,0 +1,389 @@
+{
+  "office_id": "solo_small_uws",
+  "name": "Demo Small Practice, Upper West Side",
+  "review_url": "https://example.invalid/review/solo-small-uws",
+  "state": "NY",
+  "location": {
+    "note": "Where the office is: for the market report only. Area data describes the office's market, never a patient",
+    "zip": "10024",
+    "lat": 40.787,
+    "lon": -73.9754,
+    "state_fips": "36",
+    "county_fips": "061",
+    "county": "New York County (Manhattan)",
+    "city": "nyc",
+    "state_abbr": "ny"
+  },
+  "fee_multiplier": 1.4,
+  "collection_rate": 0.98,
+  "cash_discount": 0.0,
+  "operatories": 3,
+  "operatory_roles": {
+    "hygiene": 1,
+    "doctor": 2
+  },
+  "equipment": [
+    "pano",
+    "scanner",
+    "nitrous"
+  ],
+  "hours": {
+    "Mon": [
+      "08:00",
+      "17:00"
+    ],
+    "Tue": [
+      "08:00",
+      "17:00"
+    ],
+    "Wed": [
+      "08:00",
+      "18:00"
+    ],
+    "Thu": [
+      "08:00",
+      "17:00"
+    ],
+    "Fri": [
+      "08:00",
+      "13:00"
+    ]
+  },
+  "lunch": [
+    "12:30",
+    "13:30"
+  ],
+  "turnover_min": 10,
+  "doctor_check_min_in_hygiene": 10,
+  "emergency_slots_per_day": 1,
+  "cancellation_policy": {
+    "fee": 50,
+    "notice_hours": 48,
+    "collection_rate": 0.5
+  },
+  "accepts_medicaid": false,
+  "payer_mix": {
+    "Cash": 0.32,
+    "Delta Dental PPO": 0.2,
+    "Delta Dental Premier": 0.1,
+    "MetLife PDP": 0.12,
+    "Cigna DPPO": 0.1,
+    "Aetna DPPO": 0.08,
+    "Guardian": 0.08
+  },
+  "rules": [
+    "No crown preps after 15:30",
+    "New patient exams in morning blocks",
+    "Unlicensed assistant only chairside while dentist is at the chair",
+    "Hygienist anesthesia and nitrous only when a dentist is in the office"
+  ],
+  "staff": [
+    {
+      "id": "D1",
+      "name": "Dr Owner",
+      "role": "owner_dentist",
+      "tier": "senior",
+      "specialty": "",
+      "certs": [
+        "aligner_certified",
+        "nitrous"
+      ],
+      "comp": {
+        "type": "owner_opportunity",
+        "hourly_value": 600
+      },
+      "speed": 1.0,
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri"
+      ],
+      "languages": [
+        "English"
+      ]
+    },
+    {
+      "id": "H1",
+      "name": "Hygienist A",
+      "role": "hygienist",
+      "tier": "",
+      "specialty": "",
+      "certs": [
+        "local_anesthesia",
+        "nitrous"
+      ],
+      "comp": {
+        "type": "hourly",
+        "rate": 62
+      },
+      "speed": 1.0,
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu"
+      ],
+      "languages": [
+        "English"
+      ]
+    },
+    {
+      "id": "A1",
+      "name": "Assistant A",
+      "role": "rda",
+      "tier": "",
+      "specialty": "",
+      "certs": [
+        "xray"
+      ],
+      "comp": {
+        "type": "hourly",
+        "rate": 28
+      },
+      "speed": 1.0,
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri"
+      ],
+      "languages": [
+        "English",
+        "Spanish"
+      ]
+    },
+    {
+      "id": "F1",
+      "name": "Front Desk A",
+      "role": "front_desk",
+      "tier": "",
+      "specialty": "",
+      "certs": [],
+      "comp": {
+        "type": "hourly",
+        "rate": 25
+      },
+      "speed": 1.0,
+      "days": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri"
+      ],
+      "languages": [
+        "English"
+      ]
+    }
+  ],
+  "simulation": {
+    "active_patients": 1200,
+    "area": "midtown_manhattan"
+  },
+  "blockouts": [
+    {
+      "who": "doctor",
+      "start": "close-15",
+      "minutes": 15,
+      "reason": "charting and notes"
+    }
+  ],
+  "time_off": [
+    {
+      "provider": "D1",
+      "from": "2023-03-13",
+      "to": "2023-03-17",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H1",
+      "from": "2023-04-18",
+      "to": "2023-04-18",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2023-06-19",
+      "to": "2023-06-23",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2023-08-14",
+      "to": "2023-08-18",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2023-10-23",
+      "to": "2023-10-23",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2023-12-25",
+      "to": "2023-12-29",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2024-03-11",
+      "to": "2024-03-15",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H1",
+      "from": "2024-04-18",
+      "to": "2024-04-18",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2024-06-17",
+      "to": "2024-06-21",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2024-08-12",
+      "to": "2024-08-16",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2024-10-21",
+      "to": "2024-10-21",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2024-12-23",
+      "to": "2024-12-27",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2025-03-10",
+      "to": "2025-03-14",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H1",
+      "from": "2025-04-21",
+      "to": "2025-04-21",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2025-06-16",
+      "to": "2025-06-20",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2025-08-11",
+      "to": "2025-08-15",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2025-10-20",
+      "to": "2025-10-20",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2025-12-22",
+      "to": "2025-12-26",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2026-03-09",
+      "to": "2026-03-13",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H1",
+      "from": "2026-04-20",
+      "to": "2026-04-20",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2026-06-15",
+      "to": "2026-06-19",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2026-08-10",
+      "to": "2026-08-14",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2026-10-20",
+      "to": "2026-10-20",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2026-12-28",
+      "to": "2027-01-01",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2027-03-08",
+      "to": "2027-03-12",
+      "reason": "vacation"
+    },
+    {
+      "provider": "H1",
+      "from": "2027-04-19",
+      "to": "2027-04-19",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2027-06-14",
+      "to": "2027-06-18",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2027-08-09",
+      "to": "2027-08-13",
+      "reason": "vacation"
+    },
+    {
+      "provider": "D1",
+      "from": "2027-10-20",
+      "to": "2027-10-20",
+      "reason": "continuing education"
+    },
+    {
+      "provider": "H1",
+      "from": "2027-12-27",
+      "to": "2027-12-31",
+      "reason": "vacation"
+    }
+  ],
+  "holidays": {
+    "also_closed": [
+      "day_after_thanksgiving"
+    ],
+    "half_days": [
+      "christmas_eve",
+      "new_years_eve"
+    ],
+    "half_day_close": "13:00",
+    "dates": [],
+    "note": "Beyond the closures most dental offices share (New Year's Day, Memorial Day, July 4, Labor Day, Thanksgiving, Christmas Day, observed days): days this office also closes, and half days it closes at half_day_close (Christmas Eve and New Year's Eve unless it lists otherwise)"
+  },
+  "study_note": "A small, high-fee practice (one dentist, one hygienist, about 1,200 patients, a third paying cash), built from what such offices are generally like to study where small offices break: one sick day is a fifth of the hygiene week and a few hundred misses are all a model has to learn from. Not modeled on any hidden test office (decision 0008)"
+}

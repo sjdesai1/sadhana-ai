@@ -29,7 +29,8 @@ Google review. Code: `agents/outreach.py` (`_review_requests`), replies in `agen
 
 ## Scorecard checks
 
-- `reviews.reachable_asked_share` at least 90%: of the patients seen in the week before the pilot whom the office
+- `reviews.reachable_asked_share` at least 90%: of the patients seen on the office's last two open days before the
+  pilot (so their whole week to be asked falls in it) whom the office
   can text or email and who did not opt out, nearly all are asked (the rest only when caps filled the whole week);
   a gating rule would fail it. With a three-day window, two scenarios with extra confirmation texts lost 13% and
   20% of patients to caps, so the window is a week

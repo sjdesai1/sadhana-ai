@@ -15,7 +15,7 @@ from sadhana.config import settings
 from sadhana.data.db import office_session
 from sadhana.models import features as F
 from sadhana.models.run import run_office
-from sadhana.models.train import COSMETIC_MIN, train_cosmetic_interest
+from sadhana.models.train import COSMETIC_MIN, auc_se, train_cosmetic_interest
 from sadhana.practice import huddle
 from sadhana.simulator.population import SIM_TODAY
 
@@ -122,3 +122,11 @@ def test_huddle_flag_is_for_opted_in_patients_who_have_not_asked(engine, results
     for v in flagged:
         assert consent[v["patient_id"]] and v["patient_id"] not in asked
         assert "dentist" in next(f["text"] for f in v["flags"] if f["kind"] == "cosmetic")
+
+
+def test_a_small_sample_needs_a_clearer_win() -> None:
+    """0.607 on 336 patients (55 interested) could be luck; on 1,272 patients the same model is clearly above 0.55."""
+    low = lambda auc, pos, neg: auc - COSMETIC_MIN["z"] * auc_se(auc, pos, neg)  # noqa: E731
+    assert low(0.607, 55, 281) < COSMETIC_MIN["floor"]
+    assert low(0.626, 125, 1147) >= COSMETIC_MIN["floor"]
+    assert auc_se(0.7, 50, 50) > auc_se(0.7, 500, 500) > 0
