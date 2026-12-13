@@ -12,7 +12,7 @@ from pathlib import Path
 
 from sadhana.config import settings
 from sadhana.data.db import get_engine
-from sadhana.evals.scorecard import load_settings, pooled_checks, run_one, save
+from sadhana.evals.scorecard import headline_above_truth, load_settings, pooled_checks, run_one, save
 
 
 def main() -> None:
@@ -44,6 +44,9 @@ def main() -> None:
         failed = [c["name"] for c in r["checks"] if c["name"].startswith("report.pooled") and c["status"] == "fail"]
         if failed:
             print(f"{r['label']}: FAIL; failed: {', '.join(failed)}")
+    above, measured, limit = headline_above_truth(results)
+    print(f"report headline on each office's own measurement: {above} of {measured} runs above the truth "
+          f"({'ok' if above <= limit else 'FAIL'}, at most {limit})")  # fmt: skip
     path = save(engine, results, out)
     print(f"\n{sum(r['passed'] for r in results)} of {len(results)} runs pass every check. Scorecard: {path}")
 

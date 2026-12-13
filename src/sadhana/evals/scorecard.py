@@ -23,6 +23,7 @@ Hidden test offices are graded like the rest and never used to tune anything (de
 from __future__ import annotations
 
 import json
+import math
 import operator
 import re
 from dataclasses import asdict, dataclass
@@ -592,6 +593,21 @@ def run_one(engine: Engine, run: Row, cfg: Row, out_root: Path, seed: int | None
     }
 
 
+def headline_above_truth(results: list[Row]) -> tuple[int, int, int]:
+    """How often an office's headline, on its own measurement, sat above what outreach really added: (runs above,
+    runs measured, the most allowed). The headline is a one-sided 95% low end, so about 1 run in 20 should sit above
+    the truth by design; a check on each run would fail on that 1 in 20. Graded across runs instead: more runs above
+    than a 1-in-20 chance gives 99% of the time means the ranges are too narrow."""
+    ratios = [r.get("metrics", {}).get("report.at_least_vs_true") for r in results if not r.get("error")]
+    ratios = [v for v in ratios if v is not None]
+    n, p = len(ratios), 0.05
+    limit, cdf = 0, (1 - p) ** n
+    while cdf < 0.99 and limit < n:  # the 99th percentile of Binomial(n, 0.05)
+        limit += 1
+        cdf += math.comb(n, limit) * p**limit * (1 - p) ** (n - limit)
+    return sum(v > 1 for v in ratios), n, limit
+
+
 def render(results: list[Row]) -> str:
     """The scorecard as Markdown: one column per run, one row per check."""
     crashed = [r for r in results if r.get("error")]
@@ -613,6 +629,11 @@ def render(results: list[Row]) -> str:
     if covered:
         lines.append(f"Measured outreach lift: {sum(covered)} of {len(covered)} 95% intervals cover the hidden truth "
                      "(about 95% expected).")  # fmt: skip
+    above, measured, limit = headline_above_truth(results)
+    if measured:
+        verdict = "ok" if above <= limit else "FAIL"
+        lines.append(f"Report headline on each office's own measurement: {above} of {measured} runs above the "
+                     f"hidden truth (about 1 in 20 by design; {verdict}, at most {limit}).")  # fmt: skip
     lines += [
         "",
         "| Check | Target | " + " | ".join(labels) + " |",

@@ -58,7 +58,9 @@ Product versions (v1 launch, then v2 to v5), pricing and verticals: `docs/strate
   end ("at least"), graded against the truth on the scorecard
 - Lift pooled across offices that share a `lift_pool` (the demo offices now, the pilot offices later), applied to
   each office's own patients; graded against each office's truth after the last scorecard run
-- Last updated with: demo mode part 1, the 90-day measure, the "at least" headline, pooled lift, the small-office known limits
+- Outreach effects checked against published trials (docs/12_benchmarks.md): the simulator sits in range; the
+  planner's assumed lifts halved to match (recall 15%, treatment 7%) and it uses the pooled lift
+- Last updated with: outreach effects checked against published trials, the revenue plan for the rest of v1
 
 ## Known limits
 
@@ -113,7 +115,23 @@ Then demo mode, then pilot readiness, which closes stage 1.
 Demo mode (2 parts):
 1. `make demo`: the whole product on each demo office in pipeline order, and a start page with the report's
    headline and links to the report, huddle sheet and digest: done
-2. Next: the walkthrough for a dentist, the order to show the pages in and what to say about each
+2. The walkthrough for a dentist, the order to show the pages in and what to say about each: after the revenue
+   items below
+
+Revenue items folded into v1 (one branch each, in order; each measured on the report against a held-back group or
+flagged against not flagged):
+1. Outreach effects against published trials: done
+2. Clinical gap checks on the huddle sheet, for the dentist and hygienist only: preventive care the plan covers
+   and the patient is due for (bitewings, full X-rays, children's fluoride, sealants), gum disease with no deep
+   cleaning, Arestin, desensitizing, oral cancer screening, declined treatment to present again
+3. Treatment acceptance: financing offers when cost is the obstacle; the full cosmetic and elective list (take-home
+   whitening, resin veneers, bonding, microabrasion, tooth-colored replacements of sound old fillings and crowns,
+   gum contouring, teen aligners, sports guards, retainers, sleep apnea appliances; Botox and fillers off until NY
+   scope is checked), per office, opt-in only, timed to the seasons people want them; a membership plan for cash
+   patients
+4. Patient outreach: referral asks, new patients who never came back, balance reminders, benefits reminders all year
+5. Owner report: payer mix review, work referred out, cash fees against the area, when to add hygiene hours,
+   schedule template advice
 
 Pilot readiness, items found so far:
 - The report's running total since the office started, its "at least" narrowing month by month (pooling cannot

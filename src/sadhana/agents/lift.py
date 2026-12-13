@@ -98,14 +98,47 @@ def save(engine: Engine, office_id: str, as_of: date, estimates: list[Row]) -> N
             conn.execute(insert(lift_estimates).values(office_id=office_id, as_of=as_of, **e))
 
 
+def pool_of(conn: Connection, office_id: str) -> list[str]:
+    """The offices whose lifts are measured together with this one: every office with the same `lift_pool` in its
+    settings (the demo offices share one; at the pilot, the pilot offices), or the office alone."""
+    name = conn.execute(
+        text("SELECT config->>'lift_pool' FROM sadhana_meta.offices WHERE office_id = :o"), {"o": office_id}
+    ).scalar()
+    if not name:
+        return [office_id]
+    ids = conn.execute(
+        text("SELECT office_id FROM sadhana_meta.offices WHERE config->>'lift_pool' = :p"), {"p": name}
+    ).scalars()
+    return sorted(set(ids) | {office_id})
+
+
+def latest_by_office(conn: Connection, offices: list[str]) -> dict[str, list[Row]]:
+    """Each office's most recent whole-group estimate, by group."""
+    out: dict[str, list[Row]] = {}
+    for r in conn.execute(
+        text(
+            "SELECT DISTINCT ON (office_id, lift_group) office_id, lift_group, n_outreach, n_holdout, "
+            "rate_outreach, rate_holdout, lift, ci_low, ci_high FROM sadhana_meta.lift_estimates "
+            "WHERE office_id = ANY(:ids) AND segment IS NULL "
+            "ORDER BY office_id, lift_group, measured_at DESC, id DESC"
+        ),
+        {"ids": offices},
+    ).mappings():
+        out.setdefault(r["lift_group"], []).append(dict(r))
+    return out
+
+
 def latest(engine: Engine, office_id: str, min_holdout: int) -> dict[str, float]:
-    """The most recent measured lift per group, only where the holdout is big enough to trust."""
+    """The measured lift per group the planner uses: pooled across the office's `lift_pool` (the same lift the
+    report applies), only where the people held back behind it are enough to trust, and only for groups this
+    office has measured itself."""
     with engine.connect() as conn:
-        rows = conn.execute(
-            text(
-                "SELECT DISTINCT ON (lift_group) lift_group, lift, n_holdout FROM sadhana_meta.lift_estimates "
-                "WHERE office_id = :o AND segment IS NULL ORDER BY lift_group, measured_at DESC, id DESC"
-            ),
-            {"o": office_id},
-        ).all()
-    return {g: max(0.0, float(v)) for g, v, n in rows if n >= min_holdout}
+        by_group = latest_by_office(conn, pool_of(conn, office_id))
+    out = {}
+    for group, rows in by_group.items():
+        if not any(r["office_id"] == office_id for r in rows):
+            continue
+        est = pooled(rows) if len(rows) > 1 else rows[0]
+        if est is not None and int(est["n_holdout"]) >= min_holdout:
+            out[group] = max(0.0, float(est["lift"]))
+    return out

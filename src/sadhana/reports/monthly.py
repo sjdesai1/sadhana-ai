@@ -22,7 +22,7 @@ from typing import Any
 
 from sqlalchemy import Connection, Engine, text
 
-from sadhana.agents.lift import pooled
+from sadhana.agents import lift
 from sadhana.config import settings
 from sadhana.data.db import office_session
 from sadhana.economics import observed
@@ -200,18 +200,6 @@ def _year_end(conn: Any) -> Row:
             "cosmetic_for_review": int(cosmetic)}  # fmt: skip
 
 
-def _pool(conn: Connection, office_id: str, office: Row) -> list[str]:
-    """The offices whose lifts are measured together with this one: every office with the same `lift_pool` in its
-    settings (the demo offices share one; at the pilot, the pilot offices), or the office alone."""
-    name = office.get("lift_pool")
-    if not name:
-        return [office_id]
-    ids = conn.execute(
-        text("SELECT office_id FROM sadhana_meta.offices WHERE config->>'lift_pool' = :p"), {"p": name}
-    ).scalars()
-    return sorted(set(ids) | {office_id})
-
-
 def build_report(engine: Engine, office_id: str, today: date, pool: list[str] | None = None) -> Report:
     """`pool`: the offices whose lifts combine with this one's (default: the office's `lift_pool`)."""
     cfg = load_settings(settings.configs_dir)
@@ -219,24 +207,14 @@ def build_report(engine: Engine, office_id: str, today: date, pool: list[str] | 
         office = conn.execute(
             text("SELECT config FROM sadhana_meta.offices WHERE office_id = :o"), {"o": office_id}
         ).scalar_one()
-        pool = sorted(set(pool or _pool(conn, office_id, office)) | {office_id})
-        latest: dict[str, list[Row]] = {}
-        for r in conn.execute(
-            text(
-                "SELECT DISTINCT ON (office_id, lift_group) office_id, lift_group, n_outreach, n_holdout, "
-                "rate_outreach, rate_holdout, lift, ci_low, ci_high FROM sadhana_meta.lift_estimates "
-                "WHERE office_id = ANY(:ids) AND segment IS NULL "
-                "ORDER BY office_id, lift_group, measured_at DESC, id DESC"
-            ),
-            {"ids": pool},
-        ).mappings():
-            latest.setdefault(r["lift_group"], []).append(dict(r))
+        pool = sorted(set(pool or lift.pool_of(conn, office_id)) | {office_id})
+        latest = lift.latest_by_office(conn, pool)
     lifts = {}  # group -> (this office's estimate, the lift used: pooled when other offices measured it too)
     for group, rows in latest.items():
         own = next((r for r in rows if r["office_id"] == office_id), None)
         if own is None:
             continue
-        both = pooled(rows) if len(rows) > 1 else None
+        both = lift.pooled(rows) if len(rows) > 1 else None
         lifts[group] = (own, both if both else {**own, "offices": 1})
     with office_session(engine, office_id) as conn:
         span = conn.execute(text("SELECT min(targeted_on), max(targeted_on) FROM outreach_targets")).one()

@@ -73,9 +73,10 @@ def start_page(run: DemoRun, report: Row | None, links: dict[str, str]) -> str:
         low, high = report["recovered_range"]
         start, end = report["period"]
         hero = (
-            f"<div class=hero><div class=tile><b>at least {_money(report['recovered_at_least'])}</b>recovered, "
-            f"{escape(start)} to {escape(end)}</div><div class=tile><b>{_money(report['recovered_total'])}</b>most "
-            f"likely ({_money(low)} to {_money(high)})</div><div class=tile><b>"
+            f"<div class=hero><div class=tile><b>at least {_money(report['recovered_at_least'])}</b>recovered from "
+            f"outreach {escape(start)} to {escape(end)}</div><div class=tile>"
+            f"<b>{_money(report['recovered_total'])}</b>most likely ({_money(low)} to {_money(high)})</div>"
+            f"<div class=tile><b>"
             f"{report['return_on_fee_at_least']:.0f}x</b>the {_money(report['fee'])} fee, at least</div></div>"
             f"<p class=note>Recovered counts only the difference from patients held back from outreach, followed "
             f"for 90 days, so visits outreach only moved earlier are not counted. The office's history is "
