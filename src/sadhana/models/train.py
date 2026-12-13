@@ -126,6 +126,8 @@ class ModelResult:
     scores: pd.DataFrame = field(repr=False)  # entity_id, patient_id, score, reasons (plain words), reasons_toward
     test_scores: pd.DataFrame = field(default_factory=pd.DataFrame, repr=False)  # held-out rows, for grading
     in_use: bool = True  # False: trained and graded, but too weak at this office to put in front of anyone
+    kind: str = "trees"  # "simple": past behavior beat the full model on this office's own history
+    note: str = ""
 
     def metrics(self) -> dict:
         return {
@@ -138,7 +140,81 @@ class ModelResult:
             "calibration_error": round(self.calibration_error, 4),
             "top_features": [[n, round(v, 4)] for n, v in self.top_features],
             "in_use": self.in_use,
+            "kind": self.kind,
         }
+
+
+# A small office has a few hundred of the rarer outcome to learn from, too few for the full model to beat simple
+# past behavior reliably (the small-office study: the full missed-visit model tested at 0.50 where past misses alone
+# scored 0.58). Below SMALL_OFFICE_RARE in the history before the test, the two are compared on the office's own
+# history in rolling three-month windows, and the simple one is used when it does at least as well
+SMALL_OFFICE_RARE = 1500
+# Recall only: for missed visits the choice itself was as noisy as the problem (picked in the long-visits study
+# office, the simple model tested at 0.45 where the full one had 0.55); for recall it helped where chosen
+SIMPLE_FEATURES = {
+    "recall_self_book": ["days_overdue", "days_since_last_visit", "prior_completed", "prior_miss_rate"],
+}
+
+
+class SimplePredictor:
+    """A few behavior signals in a regularized logistic regression on standardized inputs. Its reasons are each
+    signal's pull: coefficient times how far this patient sits from the average one."""
+
+    def __init__(self, feats: list[str]) -> None:
+        self.feats = feats
+
+    def fit(self, x: pd.DataFrame, y: np.ndarray) -> SimplePredictor:
+        raw = x[self.feats].astype(float)
+        self.mu, self.sd = raw.mean(), raw.std().replace(0, 1).fillna(1)
+        self.lr = LogisticRegression(C=1.0, max_iter=1000).fit(self._z(x), y)
+        return self
+
+    def _z(self, rows: pd.DataFrame) -> np.ndarray:
+        return ((rows[self.feats].astype(float).fillna(self.mu) - self.mu) / self.sd).to_numpy()
+
+    def __call__(self, rows: pd.DataFrame) -> np.ndarray:
+        return self.lr.predict_proba(self._z(rows))[:, 1] if len(rows) else np.array([])
+
+    def contributions(self, rows: pd.DataFrame) -> np.ndarray:
+        return self._z(rows) * self.lr.coef_[0] if len(rows) else np.zeros((0, len(self.feats)))
+
+    def scored(self, rows: pd.DataFrame, entity: str, toward: int | None = None) -> pd.DataFrame:
+        if toward is None:
+            words, used = R.explain_either_way(self, rows, self.feats)  # type: ignore[arg-type]
+        else:
+            words, used = R.explain(self, rows, self.feats, toward), [toward] * len(rows)  # type: ignore[arg-type]
+        return pd.DataFrame(
+            {
+                "entity_id": rows[entity].to_numpy(),
+                "patient_id": rows["patient_id"].to_numpy(),
+                "score": self(rows),
+                "reasons": [json.dumps(w) for w in words],
+                "reasons_toward": used,
+            }
+        )
+
+
+def _simple_wins(
+    model_name: str, before: pd.DataFrame, time_col: str, target: str, feats: list[str], trees: int
+) -> tuple[bool, float, float]:
+    """Rolling three-month windows over the history before the test: each model fit on what came before a window
+    and scored on it. True when the simple model's average AUC is at least the full model's."""
+    simple_feats, end = SIMPLE_FEATURES[model_name], before[time_col].max()
+    full, simple = [], []
+    for k in range(3):
+        hi, lo = end - pd.DateOffset(months=3 * k), end - pd.DateOffset(months=3 * (k + 1))
+        fit, score = before[before[time_col] < lo], before[(before[time_col] >= lo) & (before[time_col] <= hi)]
+        if fit[target].nunique() < 2 or score[target].nunique() < 2:
+            continue
+        params = {**PARAMS, **MODEL_PARAMS.get(model_name, {}), "n_estimators": max(trees, 20)}
+        params.pop("early_stopping_rounds", None)
+        clf = XGBClassifier(**params).fit(fit[feats], fit[target], verbose=False)
+        full.append(roc_auc_score(score[target], clf.predict_proba(score[feats])[:, 1]))
+        sp = SimplePredictor(simple_feats).fit(fit, fit[target].to_numpy())
+        simple.append(roc_auc_score(score[target], sp(score)))
+    if not full:
+        return False, float("nan"), float("nan")
+    return float(np.mean(simple)) >= float(np.mean(full)), float(np.mean(simple)), float(np.mean(full))
 
 
 def _fit_and_test(
@@ -158,13 +234,29 @@ def _fit_and_test(
         raise ValueError(f"{model_name}: not enough history to train and test")
     clf = XGBClassifier(**{**PARAMS, **MODEL_PARAMS.get(model_name, {})})
     clf.fit(train[feats], train[target], eval_set=[(valid[feats], valid[target])], verbose=False)
-    model = Predictor(clf, feats)
+    model: Predictor | SimplePredictor = Predictor(clf, feats)
     if recalibrate:
         model.recalibrate(valid[feats], valid[target].to_numpy())
+    kind, note = "trees", ""
+    before = pd.concat([train, valid])
+    rare = min(int(before[target].sum()), int(len(before) - before[target].sum()))
+    if model_name in SIMPLE_FEATURES and rare < SMALL_OFFICE_RARE:
+        trees = int(getattr(clf, "best_iteration", None) or PARAMS["n_estimators"]) + 1
+        wins, a_simple, a_full = _simple_wins(model_name, before, time_col, target, feats, trees)
+        if wins:
+            model = SimplePredictor(SIMPLE_FEATURES[model_name]).fit(before, before[target].to_numpy())
+            kind = "simple"
+            note = (f"past behavior alone beat the full model on this office's own history (AUC {a_simple:.2f} "
+                    f"against {a_full:.2f} over the last three quarters): too few cases at this office to learn "
+                    "more from")  # fmt: skip
     p = model(test)
     y = test[target].to_numpy()
     obs, pred = calibration_curve(y, p, n_bins=10, strategy="quantile")
-    gain = clf.get_booster().get_score(importance_type="gain")
+    if kind == "simple":
+        w = np.abs(model.lr.coef_[0])  # type: ignore[union-attr]
+        gain = dict(zip(SIMPLE_FEATURES[model_name], w / (w.sum() or 1.0), strict=True))
+    else:
+        gain = clf.get_booster().get_score(importance_type="gain")
     total = sum(gain.values()) or 1.0
     top = sorted(((k, v / total) for k, v in gain.items()), key=lambda kv: -kv[1])[:8]
     result = ModelResult(
@@ -179,6 +271,8 @@ def _fit_and_test(
         float(np.mean(np.abs(obs - pred))),
         top,
         pd.DataFrame(),
+        kind=kind,
+        note=note,
     )
     return model, result
 

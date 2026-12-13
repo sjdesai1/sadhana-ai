@@ -36,7 +36,8 @@ def test_recovered_counts_only_the_measured_difference(engine, report) -> None:
     measured = [r for r in d["recovered"] if r["measured"]]
     assert {r["source"] for r in measured} >= {"Recall outreach", "Treatment follow-up"}
     for r in measured:
-        assert r["extra_bookings"] <= (r["rate_with_outreach"] - r["rate_holdout"]) * r["people_reached"] + 0.1
+        # a measured difference below zero counts as no extra bookings, never as fewer
+        assert r["extra_bookings"] <= max(0.0, r["rate_with_outreach"] - r["rate_holdout"]) * r["people_reached"] + 0.1
         assert 0 <= r["margin"] <= r["collected"] + 1e-6
     booked = d["outreach"]["booked_by_text"]
     assert sum(r["extra_bookings"] for r in d["recovered"]) < booked + sum(r["people_reached"] for r in measured)

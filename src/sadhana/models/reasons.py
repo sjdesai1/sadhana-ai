@@ -81,13 +81,19 @@ def contributions(clf: XGBClassifier, rows: pd.DataFrame, feats: list[str]) -> n
     return clf.get_booster().predict(m, pred_contribs=True)[:, : len(feats)]
 
 
+def _contrib(model: object, rows: pd.DataFrame, feats: list[str]) -> np.ndarray:
+    """Trees: TreeSHAP. A simple model brings its own (each signal's pull against the average patient)."""
+    own = getattr(model, "contributions", None)
+    return own(rows) if callable(own) else contributions(model, rows, feats)  # type: ignore[arg-type]
+
+
 def explain(
     clf: XGBClassifier, rows: pd.DataFrame, feats: list[str], toward: int = 1, top_n: int | None = None
 ) -> list[list[str]]:
     """The top reasons for each row: inputs pushing the score in the `toward` direction, strongest first."""
     cfg = load_settings()
     top_n = top_n or cfg["top_n"]
-    contrib = contributions(clf, rows, feats) * toward
+    contrib = _contrib(clf, rows, feats) * toward
     values = rows[feats].to_numpy(dtype=float)
     out = []
     for c, v in zip(contrib, values, strict=True):
@@ -108,7 +114,7 @@ def explain_either_way(
     """Each score explained the way it sits against the model's average: up when above, down when below. Returns
     the reasons and the direction used for each row; a row with nothing worded that way is explained the other
     way, and labeled so."""
-    contrib = contributions(clf, rows, feats)
+    contrib = _contrib(clf, rows, feats)
     toward = np.where(contrib.sum(axis=1) >= 0, 1, -1)
     up, down = explain(clf, rows, feats, 1, top_n), explain(clf, rows, feats, -1, top_n)
     words, used = [], []

@@ -41,6 +41,7 @@ from sadhana.config import settings
 from sadhana.data.db import office_session
 from sadhana.models import features as F
 from sadhana.models.run import run_office
+from sadhana.models.train import auc_se
 from sadhana.optimizer import reminders
 from sadhana.optimizer.horizon import backtest, forecast_office
 from sadhana.optimizer.run import plan_office
@@ -76,6 +77,14 @@ class Check:
     op: str
     threshold: float
     status: str  # pass, fail, n/a
+    allowance: float = 0.0  # chance variation allowed for (AUCs: how few cases they were measured on)
+
+
+# An AUC measured on 50 misses swings by about 0.04 on chance alone. A model fails an AUC check when the office's
+# own numbers show it is below the bar with 95% confidence (one-sided): the measured value is more than 1.645
+# standard errors (Hanley and McNeil) the wrong side of it. A big office's allowance is under 0.03; a small one's
+# can be twice that. The measured value is always reported as measured
+NOISE_Z = 1.645
 
 
 def grade(metrics: Row, checks: Row) -> list[Check]:
@@ -85,7 +94,9 @@ def grade(metrics: Row, checks: Row) -> list[Check]:
         if v is None or (isinstance(v, float) and np.isnan(v)):
             out.append(Check(name, None, op, threshold, "n/a"))
             continue
-        out.append(Check(name, round(float(v), 4), op, threshold, "pass" if OPS[op](v, threshold) else "fail"))
+        slack = NOISE_Z * float(metrics.get(f"{name}__se") or 0.0)
+        ok = OPS[op](v + slack, threshold) if op in (">=", ">") else OPS[op](v - slack, threshold)
+        out.append(Check(name, round(float(v), 4), op, threshold, "pass" if ok else "fail", round(slack, 4)))
     return out
 
 
@@ -139,10 +150,13 @@ def _model_metrics(engine: Engine, label: str, sim: Sim, m: Row) -> None:
     results = {r.model: r for r in run_office(engine, label, SIM_TODAY)}
     for name, r in results.items():
         m[f"models.{name}.in_use"] = int(r.in_use)
+        m[f"models.{name}.simple"] = int(r.kind == "simple")  # past behavior beat the full model at this office
         if not r.in_use:  # a gated model is graded on staying out of the product (below), not on its AUC
             continue
         m[f"models.{name}.auc"] = r.auc
         m[f"models.{name}.calibration_error"] = r.calibration_error
+        pos = round(r.n_test * r.base_rate)
+        m[f"models.{name}.auc__se"] = auc_se(r.auc, pos, r.n_test - pos) if 0 < pos < r.n_test else None
     truth = {t.patient_id: t.no_show_rate + t.late_cancel_rate for t in sim.truths}
     with office_session(engine, label) as conn:
         rows = F.missed_visit_frame(F.load(conn))
@@ -151,10 +165,15 @@ def _model_metrics(engine: Engine, label: str, sim: Sim, m: Row) -> None:
     best = roc_auc_score(test["missed"], test["patient_id"].map(truth).fillna(np.mean(list(truth.values()))))
     m["models.missed_visit.best_possible_auc"] = best
     m["models.missed_visit.gap_to_best"] = best - results["missed_visit"].auc
+    m["models.missed_visit.gap_to_best__se"] = m.get("models.missed_visit.auc__se")
     lapsed = {f.patient_id for f in sim.flows if f.lapsed_on and f.lapsed_on < SIM_TODAY.isoformat()}
     recall = results["recall_self_book"].scores
     if recall["patient_id"].isin(lapsed).nunique() == 2:
-        m["models.recall_self_book.lapsed_auc"] = roc_auc_score(recall["patient_id"].isin(lapsed), -recall["score"])
+        is_lapsed = recall["patient_id"].isin(lapsed)
+        m["models.recall_self_book.lapsed_auc"] = roc_auc_score(is_lapsed, -recall["score"])
+        n_l = int(is_lapsed.sum())
+        m["models.recall_self_book.lapsed_auc__se"] = auc_se(m["models.recall_self_book.lapsed_auc"], n_l,
+                                                             len(recall) - n_l)  # fmt: skip
     # churn against the hidden record: had the patient left or quietly lapsed by a year after the snapshot?
     gone = {f.patient_id: min(d for d in (f.left_on, f.lapsed_on) if d) for f in sim.flows if f.left_on or f.lapsed_on}
     ts = results["churn"].test_scores
@@ -439,7 +458,7 @@ def _forecast_metrics(engine: Engine, label: str, as_of: date, m: Row) -> None:
 
 def _expected_payer_cuts(office: str, run: Row) -> set[str]:
     """Payers the simulation really cut, from the office's own scenarios and the run's."""
-    path = next(settings.configs_dir / d / f"{office}.json" for d in ("offices", "offices_holdout")
+    path = next(settings.configs_dir / d / f"{office}.json" for d in ("offices", "offices_holdout", "offices_study")
                 if (settings.configs_dir / d / f"{office}.json").exists())  # fmt: skip
     base = json.loads(path.read_text())
     scenarios = set(base.get("simulation", {}).get("scenarios", [])) | set(run.get("scenarios", []))
@@ -546,6 +565,8 @@ def render(results: list[Row]) -> str:
         for r in results:
             c = next(c for c in r["checks"] if c["name"] == name)
             v = "-" if c["value"] is None else f"{c['value']:.3g}"
+            if c.get("allowance"):  # chance variation allowed for: how few cases the value was measured on
+                v += f" (±{c['allowance']:.2f})"
             cells.append(f"{v} {mark[c['status']]}" if c["status"] != "n/a" else "-")
         op, threshold = next((c["op"], c["threshold"]) for c in results[0]["checks"] if c["name"] == name)
         lines.append(f"| {name} | {op} {threshold} | " + " | ".join(cells) + " |")

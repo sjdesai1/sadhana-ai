@@ -26,7 +26,11 @@ def test_grading() -> None:
 
 
 def test_every_run_has_a_known_office_and_every_check_a_known_op() -> None:
-    known = {p.stem for d in ("offices", "offices_holdout") for p in (settings.configs_dir / d).glob("*.json")}
+    known = {
+        p.stem
+        for d in ("offices", "offices_holdout", "offices_study")
+        for p in (settings.configs_dir / d).glob("*.json")
+    }
     assert {r["office"] for r in CFG["runs"]} <= known
     assert len({r["label"] for r in CFG["runs"]}) == len(CFG["runs"])
     assert all(op in (">=", "<=", "==") for op, _ in CFG["checks"].values())
@@ -96,3 +100,12 @@ def test_slot_plan_avoids_the_agents_own_bookings(engine, ues) -> None:
         conn.execute(text("DELETE FROM pending_bookings"))
     assert clash == 0
     assert first.date <= SIM_TODAY + timedelta(days=14)
+
+
+def test_an_auc_measured_on_few_cases_is_allowed_its_chance_variation() -> None:
+    checks = {"m.auc": [">=", 0.55], "m.gap": ["<=", 0.08]}
+    small = grade({"m.auc": 0.52, "m.auc__se": 0.03, "m.gap": 0.11, "m.gap__se": 0.03}, checks)
+    big = grade({"m.auc": 0.52, "m.auc__se": 0.01, "m.gap": 0.11, "m.gap__se": 0.01}, checks)
+    assert [c.status for c in small] == ["pass", "pass"]  # within 1.645 standard errors of the bar
+    assert [c.status for c in big] == ["fail", "fail"]  # measured on enough cases to be sure it is below
+    assert small[0].value == 0.52 and small[0].allowance == round(1.645 * 0.03, 4)  # reported as measured
