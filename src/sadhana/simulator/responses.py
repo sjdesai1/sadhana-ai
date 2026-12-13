@@ -1,6 +1,6 @@
 """Simulated patients answering outreach, from their hidden traits (decision 0006: the product never sees them).
 
-For every target, outreach group or holdout, the chance of acting in the window with no outreach comes from
+For every target, outreach group or holdout, the chance of acting within 90 days with no outreach comes from
 hidden traits (recall compliance, trust, price sensitivity, no-show and late-cancel rates). Outreach moves a share
 of the people who would not have acted, depending on the channel, how responsive and trusting the person is, and
 how price sensitive they are for treatment. Texts can also draw a STOP, more likely the more messages someone has
@@ -140,7 +140,8 @@ def respond(
                 "target_id": r["target_id"],
                 "patient_id": r["patient_id"],
                 "success": success,
-                "observed_on": day + timedelta(days=cfg["window_days"]),
+                "observed_on": day
+                + timedelta(days=cfg["confirm_window_days" if r["lift_group"] == "confirm" else "window_days"]),
             }
         )
         if r["channel"] not in ("sms", "email"):

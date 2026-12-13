@@ -38,6 +38,32 @@ def _estimate(n1: int, p1: float, n0: int, p0: float) -> Row:
     }
 
 
+def pooled(estimates: list[Row]) -> Row | None:
+    """One lift from several offices' estimates of the same group: the fixed-effect (inverse-variance) average, the
+    way a trial run at many sites is combined. Each office's lift is weighted by how precisely it was measured (one
+    over its standard error squared, from its 95% interval), so an office with 3 people held back barely counts and
+    one with 300 counts a lot. Offices keep their own holdout rates; only the lift, a share of the people who would
+    not have acted anyway, is combined. Only counts and rates cross between offices, never a patient."""
+    weights = []
+    for e in estimates:
+        se = (float(e["ci_high"]) - float(e["ci_low"])) / (2 * 1.96)
+        if se > 0:
+            weights.append((1 / se**2, float(e["lift"])))
+    if not weights:
+        return None
+    total = sum(w for w, _ in weights)
+    lift = sum(w * v for w, v in weights) / total
+    se = 1 / math.sqrt(total)
+    return {
+        "offices": len(weights),
+        "n_outreach": sum(int(e["n_outreach"]) for e in estimates),
+        "n_holdout": sum(int(e["n_holdout"]) for e in estimates),
+        "lift": round(lift, 4),
+        "ci_low": round(lift - 1.96 * se, 4),
+        "ci_high": round(lift + 1.96 * se, 4),
+    }
+
+
 def measure(conn: Connection) -> list[Row]:
     """Lift and a 95% interval per group, and per group and segment (new, established, lapsed), from every target
     with a result so far (by arm, intention to treat). Segment rows need at least 10 people in each arm."""

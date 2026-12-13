@@ -1,6 +1,7 @@
 {
   "office_id": "group_queens",
   "name": "Demo Group Practice, Queens",
+  "lift_pool": "demo",
   "review_url": "https://example.invalid/review/group-queens",
   "state": "NY",
   "location": {

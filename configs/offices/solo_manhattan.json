@@ -1,6 +1,7 @@
 {
   "office_id": "solo_manhattan",
   "name": "Demo Solo Practice, Midtown Manhattan",
+  "lift_pool": "demo",
   "review_url": "https://example.invalid/review/solo-manhattan",
   "state": "NY",
   "location": {

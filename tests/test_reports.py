@@ -45,6 +45,10 @@ def test_recovered_counts_only_the_measured_difference(engine, report) -> None:
     assert any("backlog" in n for n in d["notes"])
     low, high = d["recovered_range"]
     assert low <= d["recovered_total"] <= high
+    # the headline is the one-sided 95% low end of the total: never above the most likely figure
+    assert 0 <= d["recovered_at_least"] <= d["recovered_total"]
+    assert d["return_on_fee_at_least"] <= d["return_on_fee"]
+    assert any("90 days" in n for n in d["notes"])
 
 
 def test_nothing_is_claimed_without_a_holdout(engine, report) -> None:
@@ -72,6 +76,35 @@ def test_nothing_is_claimed_without_a_holdout(engine, report) -> None:
                 )
 
 
+def test_pooled_lift_is_applied_to_this_offices_own_patients(engine, report) -> None:
+    own = {
+        r["lift_group"]: r for r in build_report(engine, OFFICE, SIM_TODAY, pool=[OFFICE]).recovered if r["measured"]
+    }
+    group = "recall" if "recall" in own else next(iter(own))
+    peer = {"office_id": "pool_peer", "lift_group": group, "n_outreach": 400, "n_holdout": 100, "rate_outreach": 0.5,
+            "rate_holdout": 0.4, "lift": 0.1667, "ci_low": 0.0, "ci_high": 0.3333}  # fmt: skip
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO sadhana_meta.lift_estimates (office_id, lift_group, as_of, n_outreach, n_holdout, "
+                "rate_outreach, rate_holdout, lift, ci_low, ci_high) VALUES (:office_id, :lift_group, '2026-11-24', "
+                ":n_outreach, :n_holdout, :rate_outreach, :rate_holdout, :lift, :ci_low, :ci_high)"
+            ),
+            peer,
+        )
+    try:
+        pooled_report = build_report(engine, OFFICE, SIM_TODAY, pool=[OFFICE, "pool_peer"])
+        both = {r["lift_group"]: r for r in pooled_report.recovered if r["measured"]}
+        a, b = own[group], both[group]
+        assert b["offices"] == 2 and b["held_out"] == a["held_out"] + 100
+        assert min(a["lift"], peer["lift"]) - 1e-4 <= b["lift"] <= max(a["lift"], peer["lift"]) + 1e-4
+        assert b["rate_holdout"] == a["rate_holdout"] and b["people_reached"] == a["people_reached"]  # its own people
+        assert b["interval"][1] - b["interval"][0] < a["interval"][1] - a["interval"][0]
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM sadhana_meta.lift_estimates WHERE office_id = 'pool_peer'"))
+
+
 def test_page_and_endpoints(report) -> None:
     from fastapi.testclient import TestClient
 
@@ -79,7 +112,7 @@ def test_page_and_endpoints(report) -> None:
 
     html = render(report)
     assert "recovered this month" in html and "Where it came from" in html and "<script" not in html
-    assert "likely range" in html and ("Who responds" in html or not report.segments)
+    assert "at least" in html and "likely range" in html and ("Who responds" in html or not report.segments)
     client = TestClient(app)
     body = client.get(f"/offices/{OFFICE}/report").json()
     assert body["recovered_total"] == pytest.approx(report.recovered_total, rel=0.01)

@@ -12,7 +12,7 @@ from pathlib import Path
 
 from sadhana.config import settings
 from sadhana.data.db import get_engine
-from sadhana.evals.scorecard import load_settings, run_one, save
+from sadhana.evals.scorecard import load_settings, pooled_checks, run_one, save
 
 
 def main() -> None:
@@ -39,6 +39,11 @@ def main() -> None:
         print(f"{r['label']}: {'pass' if r['passed'] else 'FAIL'} ({time.time() - t0:.0f}s)"
               + (f"; failed: {', '.join(failed)}" if failed else ""))  # fmt: skip
         results.append(r)
+    pooled_checks(engine, results, cfg, out)  # needs every run's measurement, so it comes after the last
+    for r in results:
+        failed = [c["name"] for c in r["checks"] if c["name"].startswith("report.pooled") and c["status"] == "fail"]
+        if failed:
+            print(f"{r['label']}: FAIL; failed: {', '.join(failed)}")
     path = save(engine, results, out)
     print(f"\n{sum(r['passed'] for r in results)} of {len(results)} runs pass every check. Scorecard: {path}")
 

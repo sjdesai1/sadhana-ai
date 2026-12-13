@@ -13,6 +13,7 @@ year; for treatment, the expected collected for that code across its payers. Mar
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
@@ -21,6 +22,7 @@ from typing import Any
 
 from sqlalchemy import Connection, Engine, text
 
+from sadhana.agents.lift import pooled
 from sadhana.config import settings
 from sadhana.data.db import office_session
 from sadhana.economics import observed
@@ -36,6 +38,9 @@ Row = dict[str, Any]
 
 def load_settings(configs_dir: Path) -> Row:
     return json.loads((configs_dir / "reports.json").read_text())
+
+
+AT_LEAST_Z = 1.645  # one-sided 95%: the headline the office can count on
 
 
 @dataclass
@@ -71,6 +76,18 @@ class Report:
                 round(sum(r["collected_high"] for r in self.recovered), 2))  # fmt: skip
 
     @property
+    def recovered_at_least(self) -> float:
+        """The total the office can count on: the one-sided 95% lower bound on recovered, from each source's
+        standard error combined (sources are measured on separate groups, so their errors add in quadrature). Leads
+        the report, so one lucky month cannot double the headline."""
+        se = math.sqrt(sum(r.get("collected_se", 0.0) ** 2 for r in self.recovered))
+        return round(max(0.0, self.recovered_total - AT_LEAST_Z * se), 2)
+
+    @property
+    def roi_at_least(self) -> float:
+        return round(self.recovered_at_least / self.fee, 1) if self.fee else 0.0
+
+    @property
     def margin_total(self) -> float:
         return round(sum(r["margin"] for r in self.recovered), 2)
 
@@ -86,6 +103,8 @@ class Report:
             "fee": self.fee,
             "recovered_total": self.recovered_total,
             "recovered_range": list(self.recovered_range),
+            "recovered_at_least": self.recovered_at_least,
+            "return_on_fee_at_least": self.roi_at_least,
             "margin_total": self.margin_total,
             "return_on_fee": self.roi,
             "recovered": self.recovered,
@@ -181,23 +200,44 @@ def _year_end(conn: Any) -> Row:
             "cosmetic_for_review": int(cosmetic)}  # fmt: skip
 
 
-def build_report(engine: Engine, office_id: str, today: date) -> Report:
+def _pool(conn: Connection, office_id: str, office: Row) -> list[str]:
+    """The offices whose lifts are measured together with this one: every office with the same `lift_pool` in its
+    settings (the demo offices share one; at the pilot, the pilot offices), or the office alone."""
+    name = office.get("lift_pool")
+    if not name:
+        return [office_id]
+    ids = conn.execute(
+        text("SELECT office_id FROM sadhana_meta.offices WHERE config->>'lift_pool' = :p"), {"p": name}
+    ).scalars()
+    return sorted(set(ids) | {office_id})
+
+
+def build_report(engine: Engine, office_id: str, today: date, pool: list[str] | None = None) -> Report:
+    """`pool`: the offices whose lifts combine with this one's (default: the office's `lift_pool`)."""
     cfg = load_settings(settings.configs_dir)
     with engine.connect() as conn:
         office = conn.execute(
             text("SELECT config FROM sadhana_meta.offices WHERE office_id = :o"), {"o": office_id}
         ).scalar_one()
-        lifts = {
-            r.lift_group: r
-            for r in conn.execute(
-                text(
-                    "SELECT DISTINCT ON (lift_group) lift_group, n_outreach, n_holdout, rate_outreach, rate_holdout, "
-                    "lift, ci_low, ci_high FROM sadhana_meta.lift_estimates WHERE office_id = :o AND segment IS NULL "
-                    "ORDER BY lift_group, measured_at DESC, id DESC"
-                ),
-                {"o": office_id},
-            )
-        }
+        pool = sorted(set(pool or _pool(conn, office_id, office)) | {office_id})
+        latest: dict[str, list[Row]] = {}
+        for r in conn.execute(
+            text(
+                "SELECT DISTINCT ON (office_id, lift_group) office_id, lift_group, n_outreach, n_holdout, "
+                "rate_outreach, rate_holdout, lift, ci_low, ci_high FROM sadhana_meta.lift_estimates "
+                "WHERE office_id = ANY(:ids) AND segment IS NULL "
+                "ORDER BY office_id, lift_group, measured_at DESC, id DESC"
+            ),
+            {"ids": pool},
+        ).mappings():
+            latest.setdefault(r["lift_group"], []).append(dict(r))
+    lifts = {}  # group -> (this office's estimate, the lift used: pooled when other offices measured it too)
+    for group, rows in latest.items():
+        own = next((r for r in rows if r["office_id"] == office_id), None)
+        if own is None:
+            continue
+        both = pooled(rows) if len(rows) > 1 else None
+        lifts[group] = (own, both if both else {**own, "offices": 1})
     with office_session(engine, office_id) as conn:
         span = conn.execute(text("SELECT min(targeted_on), max(targeted_on) FROM outreach_targets")).one()
         start, end = (span[0], span[1]) if span[0] else (today, today)
@@ -215,14 +255,19 @@ def build_report(engine: Engine, office_id: str, today: date) -> Report:
         # recovered: outreach, by group, from the measured difference against the holdout
         for group, label in (("recall", "Recall outreach"), ("treatment", "Treatment follow-up"),
                              ("confirm", "Confirmations of at-risk visits")):  # fmt: skip
-            est = lifts.get(group)
+            if group not in lifts:
+                continue
+            own, est = lifts[group]
             targets = conn.execute(
                 text("SELECT code FROM outreach_targets WHERE arm = 'outreach' AND lift_group = :g ORDER BY target_id"),
                 {"g": group},
             ).all()
-            if est is None or not targets:
+            if not targets:
                 continue
-            extra = max(0.0, float(est.rate_outreach) - float(est.rate_holdout)) * len(targets)
+            # the lift (pooled when other offices measured it too) applied to this office's own people: of those
+            # reached, the share who would not have booked anyway (this office's holdout rate), times the lift
+            rate_holdout, lift_used = float(own["rate_holdout"]), float(est["lift"])
+            extra = max(0.0, lift_used) * (1 - rate_holdout) * len(targets)
             if group != "confirm":  # confirmations are measured on kept visits already
                 extra *= show
             if group == "treatment":
@@ -232,20 +277,32 @@ def build_report(engine: Engine, office_id: str, today: date) -> Report:
             else:
                 coll, marg = hyg_collected, hyg_margin
             # the 95% range on the lift, in the same terms: extra visits at the low and high end
-            scale = (1 - float(est.rate_holdout)) * len(targets) * (show if group != "confirm" else 1.0)
-            low, high = max(0.0, float(est.ci_low)) * scale, max(0.0, float(est.ci_high)) * scale
+            scale = (1 - rate_holdout) * len(targets) * (show if group != "confirm" else 1.0)
+            low, high = max(0.0, float(est["ci_low"])) * scale, max(0.0, float(est["ci_high"])) * scale
+            se = (float(est["ci_high"]) - float(est["ci_low"])) / (2 * 1.96) * scale * coll  # in dollars
             report.recovered.append(
-                {"source": label, "measured": True, "people_reached": len(targets),
-                 "rate_with_outreach": float(est.rate_outreach), "rate_holdout": float(est.rate_holdout),
+                {"source": label, "lift_group": group, "measured": True, "people_reached": len(targets),
+                 "value_each": round(coll, 2), "show": show if group != "confirm" else 1.0,
+                 "collected_se": round(se, 2), "lift": round(lift_used, 4), "offices": est["offices"],
+                 "held_out": int(est["n_holdout"]), "own_lift": round(float(own["lift"]), 4),
+                 "own_held_out": int(own["n_holdout"]),
+                 "rate_with_outreach": round(rate_holdout + lift_used * (1 - rate_holdout), 4),
+                 "rate_holdout": rate_holdout,
                  "extra_bookings": round(extra, 1), "collected": round(extra * coll, 2),
                  "collected_low": round(low * coll, 2), "collected_high": round(high * coll, 2),
                  "margin": round(extra * marg, 2),
-                 "interval": [round(float(est.ci_low), 3), round(float(est.ci_high), 3)]}
+                 "interval": [round(float(est["ci_low"]), 3), round(float(est["ci_high"]), 3)]}
             )  # fmt: skip
-            if est.n_holdout < 100:
+            if est["offices"] > 1:
                 report.notes.append(
-                    f"{label}: the holdout group is still small ({est.n_holdout}), so this figure will move as more "
-                    "months come in."
+                    f"{label}: lift {lift_used:.1%}, measured across {est['offices']} offices together "
+                    f"({est['n_holdout']} patients held back) and applied to this office's own patients; this office "
+                    f"alone measured {float(own['lift']):.1%} with {own['n_holdout']} held back."
+                )
+            if est["n_holdout"] < 100:
+                report.notes.append(
+                    f"{label}: the holdout group is still small ({est['n_holdout']}), so this figure will move as "
+                    "more months come in."
                 )
         # recovered: refills, less what the desk would have filled anyway
         refills = conn.execute(text("SELECT code FROM refill_offers WHERE status = 'won' ORDER BY offer_id")).all()
@@ -256,7 +313,8 @@ def build_report(engine: Engine, office_id: str, today: date) -> Report:
             report.recovered.append(
                 {"source": "Cancelled slots refilled", "measured": False, "people_reached": len(refills),
                  "extra_bookings": round(len(refills) * share, 1), "collected": round(coll, 2),
-                 "collected_low": round(coll, 2), "collected_high": round(coll, 2), "margin": round(marg, 2)}
+                 "collected_low": round(coll, 2), "collected_high": round(coll, 2), "collected_se": 0.0,
+                 "margin": round(marg, 2)}
             )  # fmt: skip
             report.notes.append(
                 f"Refills count {1 - cfg['refill_without_sadhana']:.0%} of their value: the desk might have filled "
@@ -267,6 +325,12 @@ def build_report(engine: Engine, office_id: str, today: date) -> Report:
             f"Extra visits count only patients who come: {show:.0%} of booked visits are kept here. The first month "
             "also works through the backlog of overdue patients, so later months will be smaller."
         )
+        if report.recovered:
+            report.notes.append(
+                "Each patient is followed for 90 days after the message, so a visit outreach only moved earlier "
+                "(one the patient would have booked within those 90 days anyway) is not counted. The headline is "
+                "the amount the comparison supports with 95% confidence; the most likely figure is higher."
+            )
         q = lambda sql, **p: conn.execute(text(sql), p).scalar() or 0  # noqa: E731
         by_channel = dict(
             conn.execute(

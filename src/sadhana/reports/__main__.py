@@ -38,8 +38,9 @@ def main() -> None:
         (out / "report.html").write_text(render(report))
         (out / "report.json").write_text(json.dumps(report.as_dict(), indent=2, default=str) + "\n")
         low, high = report.recovered_range
-        print(f"\n{office_id}: recovered ${report.recovered_total:,.0f} (likely ${low:,.0f} to ${high:,.0f}) for "
-              f"${report.fee:,.0f} ({report.roi:.0f}x); margin ${report.margin_total:,.0f}")  # fmt: skip
+        print(f"\n{office_id}: recovered at least ${report.recovered_at_least:,.0f} ({report.roi_at_least:.0f}x "
+              f"the ${report.fee:,.0f} fee); most likely ${report.recovered_total:,.0f} (range ${low:,.0f} to "
+              f"${high:,.0f}); margin ${report.margin_total:,.0f}")  # fmt: skip
         for r in report.recovered:
             print(f"  {r['source']}: {r['extra_bookings']:,.0f} extra visits, ${r['collected']:,.0f}")
         for u in report.uplift:
