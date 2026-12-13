@@ -200,7 +200,7 @@ def render(report: Report) -> str:
 <h1>{escape(r["office_name"])}</h1>
 <div class=muted>Monthly report, {start} to {end}</div>
 <div class=hero>
-<div class=tile><b>at least {_money(r["recovered_at_least"])}</b>recovered this month</div>
+<div class=tile><b>at least {_money(r["recovered_at_least"])}</b>recovered from this month's outreach</div>
 <div class=tile><b>{r["return_on_fee_at_least"]:.0f}x</b>the {_money(r["fee"])} fee, at least</div>
 <div class=tile><b>{d["hours_saved"]:.0f} h</b>of front desk time saved</div>
 </div>

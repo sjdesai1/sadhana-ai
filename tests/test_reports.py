@@ -111,7 +111,7 @@ def test_page_and_endpoints(report) -> None:
     from sadhana.api.main import app
 
     html = render(report)
-    assert "recovered this month" in html and "Where it came from" in html and "<script" not in html
+    assert "recovered from this month's outreach" in html and "Where it came from" in html and "<script" not in html
     assert "at least" in html and "likely range" in html and ("Who responds" in html or not report.segments)
     client = TestClient(app)
     body = client.get(f"/offices/{OFFICE}/report").json()

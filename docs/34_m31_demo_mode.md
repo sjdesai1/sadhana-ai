@@ -50,7 +50,14 @@ The fixes:
   in quadrature (sources are measured on separate groups). The most likely figure and the range follow it. One
   lucky month can no longer double the headline
 - The scorecard grades it: `report.at_least_vs_true`, the headline over what outreach really added (each source's
-  true lift in the report's own terms), at most 1.1 on every run
+  true lift in the report's own terms). A one-sided 95% low end sits above the truth about 1 run in 20 by design,
+  so a check on each run failed on that 1 in 20 (the payer-cut run, 1.13, after the planner's lifts changed which
+  draws each run got). It is graded across runs instead: no more runs above the truth than a 1-in-20 chance gives
+  99% of the time (3 of 16). A run above that means the ranges are too narrow
+
+Seen on the scorecard (December 2026): on its own measurement, an office's headline was $0 in 10 of 16 runs and
+above the truth in 3 (by 5%, 5% and 13%). Pooled across the runs it was 72% to 96% of the truth in every one: the
+measurement a pilot office gets once others join
 
 ## One lift across offices
 

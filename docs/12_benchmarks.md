@@ -37,6 +37,24 @@ What the retuning showed (scorecard, seed 42):
 - The 13-week forecast now averages the last 13 weeks, not 8, after the solo office's doctor quarter came in 30%
   low on one backtest
 
+Outreach effects, checked again in December 2026 (after the 90-day measure and pooled lift):
+
+| Outreach | Published figure | Simulator, as measured (demo, one month) |
+| --- | --- | --- |
+| Recall of overdue patients | Reminder and recall for due preventive care: risk ratio 1.29 for texts, risk difference about 8 points over 55 trials (Cochrane CD003941). On the about 40% of overdue patients who book within 90 days on their own, 13% to 19% of the rest moved. Vendor: 35-40% of dormant patients book when reached | lift 13% to 23% (true 17% at the small office); 37-41% of those texted book within 90 days |
+| Treatment follow-up | No trial found; vendor case studies report results without a comparison group | lift 4% to 10% |
+| Win-back (gone 18-60 months) | No trial found; vendors say a few percent of a lapsed list | lift 2% to 7% |
+| Confirmations | About +11 points attendance (Cochrane CD007458), on top of nothing | effect 0.3 of the misses, on top of the office's own reminders |
+
+The simulator sits inside the published ranges, so its settings stay. Two things did not:
+- The planner assumed recall 30% and treatment 15% until an office measured its own lift: double what the evidence
+  and the simulator show, so the 13-week plan's "outreach adds" figure ran about twice too high. Now 15% and 7%
+  (`configs/optimizer.json`), and the planner uses the same pooled lift as the report once it rests on 100 people
+  held back
+- The report's headline counts what one month of messages brings in over the following 90 days, and the first
+  month sweeps up the whole backlog of overdue patients and open treatment. The headline now says "recovered from
+  this month's outreach" rather than "this month"; later months will be smaller
+
 Sources:
 - [Henry Schein One: no-show and cancellation rates](https://www.henryscheinone.com/insights/blogs/dso-dental-practice-no-show-cancellation-rate/)
 - [Henry Schein One: case acceptance rates](https://www.henryscheinone.com/insights/blogs/dso-dental-practice-case-acceptance-rate/)
@@ -46,3 +64,4 @@ Sources:
 - [Guy et al.: SMS reminders and clinic attendance, meta-analysis](https://pmc.ncbi.nlm.nih.gov/articles/PMC3419880/)
 - [Clerri: dental patient reactivation statistics](https://clerri.com/blog/dental-patient-reactivation-statistics/)
 - [Postscript: SMS unsubscribe facts](https://postscript.io/blog/surprising-sms-unsubscribe-facts)
+- [Cochrane review: patient reminder and recall to improve immunization rates](https://pubmed.ncbi.nlm.nih.gov/29342498/)
