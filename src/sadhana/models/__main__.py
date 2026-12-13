@@ -39,6 +39,8 @@ def main() -> None:
                 f"scored {len(r.scores):,}"
             )
             print("    top features: " + ", ".join(n for n, _ in m["top_features"][:5]))
+            if r.kind == "simple":
+                print(f"    simple model: {r.note}")
             if r.in_use and len(r.scores):  # the reasons shown with the highest score tonight
                 top = r.scores.sort_values("score", ascending=r.model == "recall_self_book").iloc[0]
                 print(f"    e.g. {top['score']:.0%}, why: {', '.join(json.loads(top['reasons'])) or '-'}")

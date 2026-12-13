@@ -38,8 +38,9 @@ class Sim:
 
 
 def load_office(office_id: str, configs_dir: Path) -> dict[str, Any]:
-    """Demo offices live in configs/offices; hidden test offices in configs/offices_holdout."""
-    for folder in ("offices", "offices_holdout"):
+    """Demo offices live in configs/offices; hidden test offices in configs/offices_holdout; study
+    variants (scorecard runs only, never synced as demo offices) in configs/offices_study."""
+    for folder in ("offices", "offices_holdout", "offices_study"):
         path = configs_dir / folder / f"{office_id}.json"
         if path.exists():
             return json.loads(path.read_text())

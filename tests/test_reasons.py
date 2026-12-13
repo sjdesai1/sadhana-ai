@@ -157,3 +157,16 @@ def test_huddle_flags_and_offers_say_why(engine, scored) -> None:
     modeled = [f for f in plan.fills if f.reason.startswith(("overdue for a cleaning", "diagnosed", "urgent"))]
     assert modeled
     assert np.mean([": " in f.reason for f in modeled]) >= 0.9  # the model's reasons follow the rule's
+
+
+def test_a_simple_model_scores_and_explains_like_the_full_one(toy) -> None:
+    from sadhana.models.train import SimplePredictor
+
+    _, x, feats = toy
+    y = (x["prior_no_shows"] >= 2).astype(int).to_numpy()
+    sp = SimplePredictor(["prior_no_shows", "cell_phone"]).fit(x, y)
+    rows = pd.DataFrame([{"prior_no_shows": 4, "cell_phone": 0, "patient_id": "P1", "appt_id": "A1"}])
+    out = sp.scored(rows, "appt_id")
+    assert list(out.columns) == ["entity_id", "patient_id", "score", "reasons", "reasons_toward"]
+    assert out["score"].iloc[0] > 0.5 and out["reasons_toward"].iloc[0] == 1
+    assert "4 no-shows before" in json.loads(out["reasons"].iloc[0])

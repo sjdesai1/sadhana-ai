@@ -60,7 +60,7 @@ class SimulatorAdapter:
             raise FileNotFoundError(f"run `make sim` first; missing in {sim_dir}: {', '.join(missing)}")
 
     def office(self) -> Row:
-        for folder in ("offices", "offices_holdout"):
+        for folder in ("offices", "offices_holdout", "offices_study"):
             path = self.configs_dir / folder / f"{self.office_id}.json"
             if path.exists():
                 return json.loads(path.read_text())
