@@ -13,6 +13,8 @@
      the caps or to the holdout group; the opt-out rate
    - replies and refill: no double booking; one winner per refilled slot
    - forecast: the 13-week baseline made on a past date against what really happened
+   - report: the headline recovered figure (its 95% low end) against what outreach really added, from the hidden
+     chances; on the office's own measurement, and with the lift pooled across every run (after the last run)
 4. Pass or fail each check against its threshold
 
 Hidden test offices are graded like the rest and never used to tune anything (decision 0008).
@@ -45,6 +47,7 @@ from sadhana.models.train import auc_se
 from sadhana.optimizer import reminders
 from sadhana.optimizer.horizon import backtest, forecast_office
 from sadhana.optimizer.run import plan_office
+from sadhana.reports.monthly import build_report
 from sadhana.simulator import responses
 from sadhana.simulator.build import Sim, simulate, write
 from sadhana.simulator.population import SIM_TODAY
@@ -62,7 +65,9 @@ INFO_ROWS = [
     "payers_flagged", "missed_visit_rate", "plan_offers", "plan_expected_value", "overbook_slots", "messages",
     "opt_outs", "booked_by_text", "refilled", "recall_lift_true", "recall_lift_measured", "treatment_lift_true",
     "treatment_lift_measured", "win_back_lift_true", "win_back_lift_measured", "win_back_list",
-    "win_back_messaged_archived", "utilization_90d", "utilization_90d_with_outreach", "outreach_value_90d",
+    "win_back_messaged_archived", "recovered_at_least", "recovered_likely", "recovered_true",
+    "recovered_at_least_pooled", "recovered_likely_pooled", "utilization_90d",
+    "utilization_90d_with_outreach", "outreach_value_90d",
 ]  # fmt: skip
 
 
@@ -110,6 +115,8 @@ class EvalAdapter(SimulatorAdapter):
     def office(self) -> Row:
         base = SimulatorAdapter(self.base_office, self.sim_dir, self.configs_dir).office()
         name = base.get("name", self.base_office)
+        # each run is its own world: it pools lifts only with the other runs, and only when pooled_checks says so
+        base = {k: v for k, v in base.items() if k != "lift_pool"}
         return {**base, "office_id": self.office_id, "name": f"{name} ({self.note})" if self.note else name}
 
 
@@ -441,6 +448,56 @@ def _uplift_metrics(conn: Any, r: Any, truth: Row, cfg: Row, m: Row, info: Row) 
     m["uplift.trusted_gain_vs_usual_min"] = min(gain) if gain else None
 
 
+def _true_recovered(engine: Engine, label: str, sim_dir: Path, report: Any) -> float:
+    """What outreach really added, in the report's own terms: each source's true lift (the hidden chances with and
+    without the outreach each person got) x the people who would not have booked anyway x the share who come x the
+    value of a visit. Refills are not measured and count as the report states them."""
+    truth = responses.load_truth(sim_dir)
+    cfg = responses.load_settings(settings.configs_dir)
+    true_total = 0.0
+    with office_session(engine, label) as conn:
+        for r in report.recovered:
+            if not r["measured"]:
+                true_total += r["collected"]
+                continue
+            lift = responses.true_lift(conn, truth, cfg, r["lift_group"])
+            true_total += lift * (1 - r["rate_holdout"]) * r["people_reached"] * r["show"] * r["value_each"]
+    return true_total
+
+
+def _report_metrics(engine: Engine, label: str, sim_dir: Path, m: Row, info: Row) -> None:
+    """The monthly report's headline, on this office's own measurement, against the truth. The headline is a
+    one-sided 95% low end, so it should rarely sit above the truth."""
+    report = build_report(engine, label, SIM_TODAY, pool=[label])
+    true_total = _true_recovered(engine, label, sim_dir, report)
+    info["recovered_at_least"] = report.recovered_at_least
+    info["recovered_likely"] = report.recovered_total
+    info["recovered_true"] = round(true_total, 2)
+    m["report.at_least_vs_true"] = report.recovered_at_least / true_total if true_total > 0 else None
+
+
+def pooled_checks(engine: Engine, results: list[Row], cfg: Row, out_root: Path) -> None:
+    """After every run: each office's report with the lift measured across all the runs together (how the pilot
+    offices share one measurement), against that office's own truth. Pooling helps only if it does not overstate an
+    office whose patients answer outreach less than the others'. Adds the check to each run in place."""
+    spec = cfg["checks"].get("report.pooled_at_least_vs_true")
+    labels = [r["label"] for r in results if not r.get("error")]
+    if spec is None or len(labels) < 2:
+        return
+    for r in results:
+        if r.get("error"):
+            continue
+        report = build_report(engine, r["label"], SIM_TODAY, pool=labels)
+        true_total = _true_recovered(engine, r["label"], out_root / r["label"] / "sim", report)
+        value = report.recovered_at_least / true_total if true_total > 0 else None
+        r["info"]["recovered_at_least_pooled"] = report.recovered_at_least
+        r["info"]["recovered_likely_pooled"] = report.recovered_total
+        r["metrics"]["report.pooled_at_least_vs_true"] = round(value, 4) if value is not None else None
+        (check,) = grade({"report.pooled_at_least_vs_true": value}, {"report.pooled_at_least_vs_true": spec})
+        r["checks"].append(asdict(check))
+        r["passed"] = all(c["status"] != "fail" for c in r["checks"])
+
+
 def _forecast_metrics(engine: Engine, label: str, as_of: date, m: Row) -> None:
     b = backtest(engine, label, as_of)
     b = b[b["actual_hours"] > 0]
@@ -513,6 +570,7 @@ def run_one(engine: Engine, run: Row, cfg: Row, out_root: Path, seed: int | None
     info["plan_offers"], info["plan_expected_value"] = len(plan.fills), plan.expected_value
     info["at_risk_visits"], info["overbook_slots"] = len(plan.at_risk), len(plan.overbook)
     _outreach_metrics(engine, label, sim_dir, cfg["pilot_days"], m, info)
+    _report_metrics(engine, label, sim_dir, m, info)
     _forecast_metrics(engine, label, date.fromisoformat(cfg["backtest_as_of"]), m)
     q = forecast_office(engine, label, SIM_TODAY).summary()
     info["utilization_90d"], info["utilization_90d_with_outreach"] = q["utilization"], q["utilization_with_outreach"]

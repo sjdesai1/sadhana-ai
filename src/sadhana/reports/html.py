@@ -200,13 +200,14 @@ def render(report: Report) -> str:
 <h1>{escape(r["office_name"])}</h1>
 <div class=muted>Monthly report, {start} to {end}</div>
 <div class=hero>
-<div class=tile><b>{_money(r["recovered_total"])}</b>recovered this month</div>
-<div class=tile><b>{r["return_on_fee"]:.0f}x</b>the {_money(r["fee"])} fee</div>
+<div class=tile><b>at least {_money(r["recovered_at_least"])}</b>recovered this month</div>
+<div class=tile><b>{r["return_on_fee_at_least"]:.0f}x</b>the {_money(r["fee"])} fee, at least</div>
 <div class=tile><b>{d["hours_saved"]:.0f} h</b>of front desk time saved</div>
 </div>
-<p>Counted only where it can be shown: patients reached against a group left alone, so people who would have
-booked anyway are not counted. The likely range is {_money(r["recovered_range"][0])} to
-{_money(r["recovered_range"][1])}; it narrows as more months come in.
+<p>Counted only where it can be shown: patients reached against a group left alone, followed for 90 days, so
+people who would have booked anyway, or only booked sooner, are not counted. Most likely
+{_money(r["recovered_total"])}; the likely range is {_money(r["recovered_range"][0])} to
+{_money(r["recovered_range"][1])}, and it narrows as more months come in.
 Margin to the office after labor, lab and materials: {_money(r["margin_total"])}.</p>
 
 <h2>Where it came from</h2>

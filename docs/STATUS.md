@@ -46,7 +46,33 @@ Product versions (v1 launch, then v2 to v5), pricing and verticals: `docs/strate
 - Doctor exam routing on the huddle sheet: the free doctor near the end of each cleaning, conflicts flagged
 - Schedule blockouts everywhere: staggered lunches, doctors' charting time, vacation and course days
 - Rebooking for a closure or a provider out (item 20); simulated sick days, visit drift, late arrivals, desk limits; observed holidays and each office's own closures
-- Last updated with: items 18 and 20, exam routing, rebooking and a realistic day
+- Reason codes: every model score carries its top three reasons in plain words, on the huddle sheet and the plan (item 19)
+- Win-back for patients gone 18 to 60 months, ranked by value if they come back, with its own holdout (item 21)
+- Review requests to every patient after a visit, once a year, no gating and no reply that confirms a patient (item 22)
+- Small offices (docs/33_m30_small_offices.md): a demo office of one dentist and one hygienist, study variants on the
+  scorecard, a stricter cosmetic gate, a simple recall model where the full one cannot learn, AUC checks graded with
+  an allowance for small samples
+- Demo mode, part 1: `make demo` runs the whole product on the demo offices and writes a start page,
+  `outputs/demo/index.html` (docs/34_m31_demo_mode.md)
+- Recovered measured over 90 days (bookings only moved earlier no longer count), the report led by the 95% low
+  end ("at least"), graded against the truth on the scorecard
+- Lift pooled across offices that share a `lift_pool` (the demo offices now, the pilot offices later), applied to
+  each office's own patients; graded against each office's truth after the last scorecard run
+- Last updated with: demo mode part 1, the 90-day measure, the "at least" headline, pooled lift, the small-office known limits
+
+## Known limits
+
+Small offices, from the study (docs/33_m30_small_offices.md). On the scorecard 10 of 16 runs pass; these fail and
+stay open until pooled training and forecasting across offices at the pilot (needs data-use terms in the BAA):
+- Missed-visit ranking: a few hundred misses in an office's whole history is too few to learn each patient's
+  habits; the mostly-cash study office's gap to the best possible is 0.16, and the boutique passes only on the
+  allowance (AUC 0.524)
+- Churn calibration in the part-time hygienist, long-visit and mostly-cash study offices: too few patients leave
+  in a year for the predicted rate to settle
+- Recall ranking in the long-visit study office (AUC 0.60, just under the bar)
+- The forecast cannot follow demand that rises or falls through a year: doctor quarter in the older, wealthier
+  variant (27% off), hygiene week and quarter and doctor quarter in the Saturday office
+- The boutique's hygiene forecast (14% off by week, 12% by quarter)
 
 ## Next
 
@@ -83,6 +109,18 @@ Stage 1, before demo mode (product v1). Each item adds its own scorecard checks 
     the happy ones (Google bans review gating); no reply from the office that confirms someone is a patient
 
 Then demo mode, then pilot readiness, which closes stage 1.
+
+Demo mode (2 parts):
+1. `make demo`: the whole product on each demo office in pipeline order, and a start page with the report's
+   headline and links to the report, huddle sheet and digest: done
+2. Next: the walkthrough for a dentist, the order to show the pages in and what to say about each
+
+Pilot readiness, items found so far:
+- The report's running total since the office started, its "at least" narrowing month by month (pooling cannot
+  help the first office while it is the only one)
+- Real holdout results come in over 90 days: count a month's targets once their 90 days have passed, and label the
+  figure for a month still in progress
+- Data-use terms in the BAA that cover pooling lift counts across offices (and pooled model training)
 
 Before launch, after the build (one at a time):
 - Conversations with dentists and office managers in the territory

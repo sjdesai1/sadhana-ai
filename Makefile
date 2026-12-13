@@ -1,5 +1,5 @@
 # Shortcuts. Each target is just the docker / python command written next to it.
-.PHONY: setup up down reset ps logs test lint check format cov typecheck audit upgrade economics dagster sim sync db models optimize outreach evals report huddle digest market rebook
+.PHONY: setup up down reset ps logs test lint check format cov typecheck audit upgrade economics dagster sim sync db models optimize outreach evals report huddle digest market rebook demo
 
 setup:          ## one-time: create .env, the local Python environment and the git hooks
 	@test -f .env || cp .env.example .env
@@ -96,3 +96,7 @@ rebook:         ## move every visit when a provider is out or the office closes 
 
 report:         ## the monthly office report and the return on Sadhana (make outreach first)
 	uv run python -m sadhana.reports $(o)
+
+# ---- stage 1: demo mode ----
+demo:           ## the whole product on the demo offices, then a start page: outputs/demo/index.html (make up first; make demo o=solo_small_uws)
+	uv run python -m sadhana.demo $(o)
