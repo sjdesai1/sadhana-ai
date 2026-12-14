@@ -176,6 +176,8 @@ class Practice(TreatmentMixin):
         )
         self.life = clock["life_events"]
         self.rng = random.Random(f"history-{office['office_id']}-{seed}")
+        # a separate stream for skipped preventive care, so adding it left every other draw where it was
+        self.skip_rng = random.Random(f"skip-{office['office_id']}-{seed}")
         self.start = date(SIM_TODAY.year - clock["history_years"], SIM_TODAY.month, SIM_TODAY.day)
         self.last_bookable = SIM_TODAY + timedelta(days=clock["future_booking_days"])
         self.bad_days, self.storm_closed = weather(self.rng, self.start, self.last_bookable, self.season)
@@ -373,11 +375,15 @@ class Practice(TreatmentMixin):
         if kind == "new_patient":
             return "D0150 D0210 " + ("D1120 D1206" if child else "D1110")
         codes = ["D0120", {"recall_adult": "D1110", "recall_child": "D1120", "perio_maintenance": "D4910"}[kind]]
-        if not st.last_bitewings or (d - st.last_bitewings).days >= 30 * visits["bitewings_every_months"]:
+        skip = visits["preventive_skip"]
+        done = self.skip_rng.random  # due care is sometimes not done: the gaps the huddle's care-due check finds
+        bw_due = not st.last_bitewings or (d - st.last_bitewings).days >= 30 * visits["bitewings_every_months"]
+        if bw_due and done() >= skip["bitewings"]:
             codes.append("D0274")
-        if not st.last_full_xrays or (d - st.last_full_xrays).days >= 365 * visits["full_xrays_every_years"]:
+        fmx_due = not st.last_full_xrays or (d - st.last_full_xrays).days >= 365 * visits["full_xrays_every_years"]
+        if fmx_due and done() >= skip["full_xrays"]:
             codes.append("D0210")
-        if kind == "recall_child":
+        if kind == "recall_child" and done() >= skip["child_fluoride"]:
             codes.append("D1206")
         return " ".join(codes)
 

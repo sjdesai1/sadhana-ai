@@ -12,6 +12,10 @@ Flags per booked visit (for the desk and the clinical team, never sent to patien
 - Same-day treatment: open time that day next to this visit (found live from the schedule as it stands) for the
   patient's diagnosed work, to offer at check-in
 - Usually late: the patient's check-ins over their last visits run 10 minutes late or more
+- Care due: preventive and gum care the chart says is due and the plan pays for again (bitewings, full x-rays,
+  children's fluoride, sealants, gum disease with no deep cleaning, Arestin, desensitizing), for the hygienist and
+  dentist (practice/gaps.py)
+- Present again: treatment the patient declined six months or more ago, for the dentist
 - Cosmetic interest: an adult who opted in to hear about cosmetic options, ranked in the office's top fifth by the
   cosmetic interest model, with nothing cosmetic on their chart yet. For the dentist to mention if it fits; never
   a message to the patient
@@ -31,7 +35,7 @@ from sqlalchemy import Connection, text
 
 from sadhana.agents import desk
 from sadhana.data.queries import office_fees
-from sadhana.practice import exams
+from sadhana.practice import exams, gaps
 
 Row = dict[str, Any]
 
@@ -145,6 +149,11 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
     # same-day treatment: open time on this day next to the visit, for the patient's diagnosed work, found live
     held = {f.patient_id: {"start": f.start, "code": f.code} for f in same_day_options(conn, office, day, configs_dir)}
     due_now = _due_set(conn, day, cfg, pids)
+    # care due and declined treatment to present again. A share of patients is held back (no flag) so the report can
+    # measure what the flags add, like every other kind of outreach; the dentist still examines them as usual
+    share = json.loads((configs_dir / "messaging.json").read_text())["holdout_share"]
+    booked = {v["patient_id"]: set(v["codes"].split()) for v in visits}
+    due_care = gaps.find(conn, pids, day, fees, configs_dir, booked)
 
     def why_of(model: str, entity: str) -> list[str]:
         return reasons.get((model, entity), [])
@@ -198,6 +207,12 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
             flags.append({"kind": "cosmetic", "text": "opted in to hear about cosmetic options and likely interested: "
                           "the dentist may mention them if it fits",
                           "why": why_of("cosmetic_interest", pid)})  # fmt: skip
+        shown = [g for g in due_care.get(pid, []) if not gaps.held_back(office["office_id"], g, share)]
+        line = gaps.summary(shown)
+        if line:
+            flags.append({"kind": "care_due", "text": f"{line}: for the hygienist and dentist"})
+        for g in (g for g in shown if g.kind == "re_present"):
+            flags.append({"kind": "re_present", "text": f"{g.label} (about ${g.fee:,.0f}): for the dentist"})
         if pid in late:
             flags.append({"kind": "late", "text": f"usually arrives about {late[pid]} minutes late: a quick call "
                           "this morning, or ask them to come early"})  # fmt: skip
@@ -236,6 +251,8 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
                 "cosmetic",
                 "same_day",
                 "late",
+                "care_due",
+                "re_present",
             )
         },  # fmt: skip
         "left_unbooked": left_unbooked(conn, day, fees, cfg),
@@ -415,13 +432,16 @@ def render(h: Row, office_name: str) -> str:
 <meta name=viewport content="width=device-width, initial-scale=1"><title>Huddle {h["date"]}</title>
 <style>body{{font:14px/1.4 system-ui,sans-serif;margin:16px;color:#1d1d1f;background:#fff}}
 table{{border-collapse:collapse;width:100%}}td,th{{border-bottom:1px solid #ddd;padding:4px 6px;vertical-align:top;
-text-align:left}}ul{{margin:0;padding-left:16px}}.at_risk,.balance{{color:#9a3412}}.treatment{{color:#1e40af}}
+text-align:left}}ul{{margin:0;padding-left:16px}}.at_risk,.balance{{color:#9a3412}}
+.treatment,.care_due,.re_present{{color:#1e40af}}
 @media print{{body{{margin:0}}}}</style></head><body>
 <h1>{escape(office_name)}: huddle for {h["date"]:%A %b %-d}</h1>
 <p>{len(h["visits"])} visits booked, ${h["production_scheduled"]:,.0f} scheduled{pace}.
 {h["counts"]["at_risk"]} at risk of missing, {h["counts"]["balance"]} balances to collect,
 {h["counts"]["insurance"]} insurance to re-check, {h["counts"]["treatment"]} with diagnosed work to discuss,
-{h["counts"]["cosmetic"]} opted in and likely interested in cosmetic options (for the dentist).</p>
+{h["counts"]["cosmetic"]} opted in and likely interested in cosmetic options (for the dentist),
+{h["counts"].get("care_due", 0)} due for care the plan pays for, {h["counts"].get("re_present", 0)} with declined
+treatment to present again.</p>
 <table><tr><th>Time</th><th>Provider</th><th>Patient</th><th>Booked</th><th>Needs</th></tr>{rows}</table>
 <h2>Left without a next visit ({h["left_unbooked"][0]["visit_date"] if h["left_unbooked"] else "last day"})</h2>
 <ul>{left}</ul>

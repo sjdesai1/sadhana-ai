@@ -42,7 +42,8 @@ def main() -> None:
               f"the ${report.fee:,.0f} fee); most likely ${report.recovered_total:,.0f} (range ${low:,.0f} to "
               f"${high:,.0f}); margin ${report.margin_total:,.0f}")  # fmt: skip
         for r in report.recovered:
-            print(f"  {r['source']}: {r['extra_bookings']:,.0f} extra visits, ${r['collected']:,.0f}")
+            unit = "items done" if r.get("lift_group") == "care_due" else "visits"  # care due is done at the visit
+            print(f"  {r['source']}: {r['extra_bookings']:,.0f} extra {unit}, ${r['collected']:,.0f}")
         for u in report.uplift:
             if u["top_half_lift"] is not None:
                 print(

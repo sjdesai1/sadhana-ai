@@ -1,0 +1,12 @@
+{
+  "note": "Care the chart says is due, shown on the huddle sheet for the dentist and hygienist only, never in a message to a patient. Each item is due by its frequency in the procedure catalog (the plans' usual limits), so a flag appears only when an insured patient's plan pays again; cash patients see the fee. The office's own plans can be narrower: the benefits check at check-in still applies",
+  "bitewings": {"code": "D0274", "min_age": 6, "also_counts": ["D0210"]},
+  "full_xrays": {"code": "D0210", "min_age": 18, "also_counts": ["D0330"]},
+  "fluoride": {"code": "D1206", "under_age": 16, "note": "most plans cover children's fluoride to an age between 14 and 19; 16 is the middle"},
+  "sealants": {"code": "D1351", "ages": [6, 15], "teeth": ["2", "3", "14", "15", "18", "19", "30", "31"]},
+  "gum_disease": {"codes": ["D4341", "D4342", "D4355"], "stages": ["stage_2", "stage_3", "stage_4"], "within_months": 24},
+  "local_antimicrobial": {"code": "D4381", "stages": ["stage_3", "stage_4"]},
+  "desensitizing": {"code": "D9910", "condition": "sensitivity"},
+  "declined": {"after_days": 180, "most": 3},
+  "not_included": "Adjunctive oral cancer screening (D0431) is left out: the ADA's 2017 oral cancer guideline recommended against light-based and salivary adjuncts for evaluating lesions, and an extra charge on patients with nothing suspicious is not clinically appropriate care. Revisit after reading the guideline's 2026 update"
+}

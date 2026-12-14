@@ -55,6 +55,7 @@
     "outreach.recall_lift_error_in_se": ["<=", 3],
     "outreach.treatment_lift_error_in_se": ["<=", 3],
     "outreach.win_back_lift_error_in_se": ["<=", 3],
+    "outreach.care_due_lift_error_in_se": ["<=", 3],
     "outreach.win_back_to_archived": ["==", 0],
     "report.pooled_at_least_vs_true": ["<=", 1.1],
     "reviews.reachable_asked_share": [">=", 0.9],

@@ -62,10 +62,13 @@ TRUTH_FIELDS = ("no_show_rate", "late_cancel_rate", "recall_compliance", "text_r
                 "price_sensitivity", "cosmetic_interest", "tech_comfort", "anxiety", "lapsed_on", "cause")  # fmt: skip
 
 
+LIFT_GRADE_MIN_HOLDOUT = 30  # the same floor the segment lift test uses
+
 INFO_ROWS = [
     "payers_flagged", "missed_visit_rate", "plan_offers", "plan_expected_value", "overbook_slots", "messages",
     "opt_outs", "booked_by_text", "refilled", "recall_lift_true", "recall_lift_measured", "treatment_lift_true",
-    "treatment_lift_measured", "win_back_lift_true", "win_back_lift_measured", "win_back_list",
+    "treatment_lift_measured", "win_back_lift_true", "win_back_lift_measured", "care_due_lift_true",
+    "care_due_lift_measured", "re_present_lift_true", "re_present_lift_measured", "win_back_list",
     "win_back_messaged_archived", "recovered_at_least", "recovered_likely", "recovered_true",
     "recovered_at_least_pooled", "recovered_likely_pooled", "utilization_90d",
     "utilization_90d_with_outreach", "outreach_value_90d",
@@ -287,7 +290,7 @@ def _outreach_metrics(engine: Engine, label: str, sim_dir: Path, days: int, m: R
     cfg = responses.load_settings(settings.configs_dir)
     est = {e["lift_group"]: e for e in r.estimates if not e["segment"]}
     with office_session(engine, label) as conn:
-        for group in ("recall", "treatment", "win_back"):
+        for group in ("recall", "treatment", "win_back", "care_due", "re_present"):
             if group in est:
                 true = responses.true_lift(conn, truth, cfg, group)
                 info[f"{group}_lift_true"] = round(true, 4)
@@ -295,7 +298,10 @@ def _outreach_metrics(engine: Engine, label: str, sim_dir: Path, days: int, m: R
                 info[f"{group}_lift_interval"] = [est[group]["ci_low"], est[group]["ci_high"]]
                 se = (est[group]["ci_high"] - est[group]["ci_low"]) / (2 * 1.96)
                 info[f"{group}_lift_covered"] = bool(est[group]["ci_low"] <= true <= est[group]["ci_high"])
-                m[f"outreach.{group}_lift_error_in_se"] = abs(est[group]["lift"] - true) / se if se else None
+                # graded only on a holdout big enough to measure: with a handful held back (care due at a small
+                # office: 4 in a month) a rate of 0 or 1 is likely and the interval means little
+                gradable = se and est[group]["n_holdout"] >= LIFT_GRADE_MIN_HOLDOUT
+                m[f"outreach.{group}_lift_error_in_se"] = abs(est[group]["lift"] - true) / se if gradable else None
         # win-back: never anyone the office marked as gone
         info["win_back_list"] = int(conn.execute(text("SELECT count(*) FROM win_back_list")).scalar() or 0)
         m["outreach.win_back_to_archived"] = info["win_back_messaged_archived"] = int(
@@ -623,7 +629,13 @@ def render(results: list[Row]) -> str:
     covered = [
         r["info"][k]
         for r in results
-        for k in ("recall_lift_covered", "treatment_lift_covered", "win_back_lift_covered")
+        for k in (
+            "recall_lift_covered",
+            "treatment_lift_covered",
+            "win_back_lift_covered",
+            "care_due_lift_covered",
+            "re_present_lift_covered",
+        )
         if k in r["info"]
     ]
     if covered:

@@ -231,8 +231,11 @@ def build_report(engine: Engine, office_id: str, today: date, pool: list[str] | 
         show = float(kept or 0.88)  # a booking is worth something only if the patient comes
 
         # recovered: outreach, by group, from the measured difference against the holdout
+        at_visit = ("confirm", "care_due")  # measured on the visit itself: no show rate to apply
         for group, label in (("recall", "Recall outreach"), ("treatment", "Treatment follow-up"),
-                             ("confirm", "Confirmations of at-risk visits")):  # fmt: skip
+                             ("confirm", "Confirmations of at-risk visits"),
+                             ("care_due", "Care due, flagged on the huddle sheet"),
+                             ("re_present", "Declined treatment presented again")):  # fmt: skip
             if group not in lifts:
                 continue
             own, est = lifts[group]
@@ -246,21 +249,21 @@ def build_report(engine: Engine, office_id: str, today: date, pool: list[str] | 
             # reached, the share who would not have booked anyway (this office's holdout rate), times the lift
             rate_holdout, lift_used = float(own["rate_holdout"]), float(est["lift"])
             extra = max(0.0, lift_used) * (1 - rate_holdout) * len(targets)
-            if group != "confirm":  # confirmations are measured on kept visits already
+            if group not in at_visit:  # confirmations and care due are measured on the visit already
                 extra *= show
-            if group == "treatment":
+            if group in ("treatment", "care_due", "re_present"):  # the value of the item itself
                 vals = [values.get(c, (0.0, 0.0)) for (c,) in targets]
                 coll = sum(v[0] for v in vals) / len(vals)
                 marg = sum(v[1] for v in vals) / len(vals)
             else:
                 coll, marg = hyg_collected, hyg_margin
             # the 95% range on the lift, in the same terms: extra visits at the low and high end
-            scale = (1 - rate_holdout) * len(targets) * (show if group != "confirm" else 1.0)
+            scale = (1 - rate_holdout) * len(targets) * (show if group not in at_visit else 1.0)
             low, high = max(0.0, float(est["ci_low"])) * scale, max(0.0, float(est["ci_high"])) * scale
             se = (float(est["ci_high"]) - float(est["ci_low"])) / (2 * 1.96) * scale * coll  # in dollars
             report.recovered.append(
                 {"source": label, "lift_group": group, "measured": True, "people_reached": len(targets),
-                 "value_each": round(coll, 2), "show": show if group != "confirm" else 1.0,
+                 "value_each": round(coll, 2), "show": show if group not in at_visit else 1.0,
                  "collected_se": round(se, 2), "lift": round(lift_used, 4), "offices": est["offices"],
                  "held_out": int(est["n_holdout"]), "own_lift": round(float(own["lift"]), 4),
                  "own_held_out": int(own["n_holdout"]),
