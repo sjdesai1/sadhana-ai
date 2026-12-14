@@ -46,10 +46,21 @@
     "win_back",
     "review"
   ],
+  "cosmetic_seasons": {
+    "months": [1, 3, 4, 5, 11, 12],
+    "in_season": 1.25,
+    "out_of_season": 0.8,
+    "note": "Cosmetic follow-ups move up the list in the months people want them (the new year; spring, ahead of wedding season; the holidays) and down the rest of the year. Only the order changes: still opt-in only and approved by the dentist. An assumption about timing, not a measured effect; the simulator does not reward it"
+  },
   "cosmetic_codes": [
     "D9972",
+    "D9975",
     "D8090",
-    "D2962"
+    "D8080",
+    "D2962",
+    "D2960",
+    "D2961",
+    "D9970"
   ],
   "lift_group": {
     "confirm": "confirm",

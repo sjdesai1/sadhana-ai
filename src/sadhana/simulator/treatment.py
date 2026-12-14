@@ -23,6 +23,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from sadhana.data.catalog import cosmetic_codes
 from sadhana.economics.engine import can_perform
 from sadhana.simulator.charts import Condition, PlanItem, _filling_code, _root_canal_code
 from sadhana.simulator.events import Coverage, in_window
@@ -36,7 +37,7 @@ SRP = {"D4341", "D4342", "D4355"}
 ROOT_CANAL = {"D3310", "D3320", "D3330"}
 AFTER_ROOT_CANAL = {"D2950", "D2740"}
 IMPLANT_RESTORE = {"D6057", "D6065"}
-COSMETIC = {"D9972", "D8090", "D2962"}
+COSMETIC = cosmetic_codes()
 PRIORITY = {"urgent": 0, "needed": 1, "elective": 2}
 OPEN = {"proposed", "accepted", "scheduled"}
 DONE = {"completed", "declined", "referred"}

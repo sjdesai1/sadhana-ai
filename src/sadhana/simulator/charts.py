@@ -316,6 +316,49 @@ def add_gaps(
     return [x for x in plan if not (x.patient_id in drop and x.code in SRP)], added
 
 
+# Elective and cosmetic work a dentist notes at an exam when the patient asks or it fits: (code, tooth, reason, ages,
+# who, chance). "interest": the patient's hidden cosmetic interest over 0.5; "any": anyone that age
+ELECTIVES = (
+    ("D9975", "", "asked about whitening at home", (18, 80), "interest", 0.20),
+    ("D2960", "8", "chipped front tooth, interested in a veneer", (25, 65), "interest", 0.04),
+    ("D2961", "9", "uneven front teeth, interested in veneers", (25, 65), "interest", 0.03),
+    ("D9970", "", "white spots on front teeth", (12, 60), "interest", 0.04),
+    ("D8080", "", "crowding, parent interested in aligners", (12, 17), "any", 0.06),
+    ("D9941", "", "plays contact sports", (8, 30), "any", 0.05),
+    ("D8703", "", "lost or broken retainer", (15, 40), "any", 0.02),
+)
+
+
+def add_electives(
+    patients: list[Patient], truths: list[Truth], plan: list[PlanItem], procedures: list, current: set[str],
+    seed: int,
+) -> list[PlanItem]:  # fmt: skip
+    """Elective and cosmetic items noted at each current patient's last exam, applied after the history like the
+    gaps, so nothing else moves. Proposed, never acted on yet: the treatment follow-up (opt-in and the dentist's
+    approval for anything cosmetic) is where they are worked."""
+    last_exam: dict[str, str] = {}
+    for x in procedures:
+        if x.code in ("D0120", "D0150") and x.date > last_exam.get(x.patient_id, ""):
+            last_exam[x.patient_id] = x.date
+    have = {(x.patient_id, x.code) for x in plan}
+    n = max((int(x.plan_id[1:]) for x in plan if x.plan_id[1:].isdigit()), default=0)  # ids carry on past the last
+    out = list(plan)
+    for p, t in zip(patients, truths, strict=True):
+        if p.patient_id not in current or p.patient_id not in last_exam:
+            continue
+        rng = random.Random(f"electives-{p.patient_id}-{seed}")
+        for code, tooth, reason, (lo, hi), who, chance in ELECTIVES:
+            if not lo <= p.age <= hi or (p.patient_id, code) in have:
+                continue
+            if who == "interest" and t.cosmetic_interest <= 0.5:
+                continue
+            if rng.random() < chance:
+                n += 1
+                out.append(PlanItem(p.patient_id, tooth, code, reason, "elective", "proposed", f"T{n:06d}",
+                                    last_exam[p.patient_id]))  # fmt: skip
+    return out
+
+
 def write(teeth: list[Tooth], conds: list[Condition], perio: list[Perio], plan: list[PlanItem], out_dir: Path) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     tables: dict[str, list] = {
