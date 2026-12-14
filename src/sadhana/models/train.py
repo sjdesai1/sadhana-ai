@@ -26,6 +26,7 @@ from sklearn.model_selection import StratifiedKFold
 from xgboost import XGBClassifier
 
 from sadhana.benefits.rules import add_months
+from sadhana.data.catalog import cosmetic_codes
 from sadhana.models import features as F
 from sadhana.models import reasons as R
 
@@ -393,7 +394,7 @@ def train_cosmetic_interest(data: dict[str, pd.DataFrame], today: date, ctx: dic
     the opted-in patients are split five ways: each fifth is scored by a model fit on the other four, and the test
     numbers are on those out-of-fold scores. For the dentist only: these scores never trigger a message.
     None when too few patients have opted in to learn anything."""
-    codes = (ctx or {}).get("cosmetic_codes") or ["D9972", "D8090", "D2962"]
+    codes = (ctx or {}).get("cosmetic_codes") or sorted(cosmetic_codes())
     rows = F.cosmetic_frame(data, today, codes)
     if len(rows) < COSMETIC_MIN["rows"]:
         return None

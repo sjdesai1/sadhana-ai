@@ -40,3 +40,10 @@ D9310,Consultation,adjunctive,preventive,1,30,30,dentist,none,,any,,,175,0,0,,0,
 D9944,Night guard hard,adjunctive,major,2,45,25,dentist,rda,,any,,scanner,700,120,10,1 per 36 months,0,14,estimate; RDA can take occlusal guard impressions
 D9972,In-office whitening per arch,cosmetic,none,1,90,10,dentist;hygienist,rda,,any,,,650,0,60,,1,0,estimate; cash pay
 D8090,Clear aligners comprehensive adult,cosmetic,ortho,8,240,160,dentist,rda,aligner_certified,any,,scanner,6500,1500,50,,1,21,estimate; lab cost depends on aligner brand
+D9975,Take-home whitening per arch,cosmetic,none,2,30,10,dentist;hygienist,rda,,any,,scanner,300,40,30,,1,7,estimate; custom trays and gel; cash pay
+D2960,Veneer resin direct,cosmetic,major,1,90,90,dentist,rda,,any,,,1000,0,30,,1,0,estimate; bonded in one visit; cash pay
+D2961,Veneer resin indirect,cosmetic,major,2,120,100,dentist,rda,,any,,scanner,1400,250,30,,1,10,estimate; lab-made; cash pay
+D9970,Enamel microabrasion,cosmetic,none,1,30,30,dentist,rda,,any,,,250,0,15,,1,0,estimate; surface stains and white spots; cash pay
+D8080,Clear aligners comprehensive adolescent,cosmetic,ortho,8,240,160,dentist,rda,aligner_certified,any,,scanner,6000,1500,50,,1,21,estimate; an ortho benefit may pay part
+D9941,Athletic mouthguard,adjunctive,none,2,30,10,dentist,rda,,any,,scanner,300,60,10,,1,7,estimate; custom sports guard; cash pay
+D8703,Replacement retainer per arch,adjunctive,none,1,20,10,dentist,rda,,any,,scanner,350,80,10,,1,7,estimate; lost or broken retainer; cash pay

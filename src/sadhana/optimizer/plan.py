@@ -19,6 +19,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import linear_sum_assignment
 
+from sadhana.data.catalog import cosmetic_codes
 from sadhana.economics.engine import build, can_perform, inputs_for
 from sadhana.models import reasons as R
 from sadhana.office_calendar import WINDOWS, Calendar, hhmm, holidays, to_min
@@ -26,7 +27,7 @@ from sadhana.office_calendar import WINDOWS, Calendar, hhmm, holidays, to_min
 Row = dict[str, Any]
 SRP = {"D4341", "D4342", "D4355"}
 ROOT_CANAL = {"D3310", "D3320", "D3330"}
-COSMETIC = {"D9972", "D8090", "D2962"}
+COSMETIC = cosmetic_codes()
 CLEANINGS = {"D1110", "D1120", "D4910"}
 
 

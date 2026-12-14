@@ -85,7 +85,8 @@ def run_office(engine: Engine, office_id: str, today: date) -> list[ModelResult]
                 conn.execute(insert(scores), rows)
         accept = next(r for r in results if r.model == "treatment_accept").scores
         plan = data["plan"][data["plan"]["status"].isin(features.OPEN_STATUSES)]
-        picks = nb.pick(plan, accept, ctx["fees"], consent, year_end)
+        seasons = json.loads((settings.configs_dir / "messaging.json").read_text()).get("cosmetic_seasons")
+        picks = nb.pick(plan, accept, ctx["fees"], consent, year_end, today.month, seasons)
         churn = next(r for r in results if r.model == "churn").scores
         value.save(conn, office_id, value.compute(conn, office, churn, today))
         conn.execute(text("DELETE FROM next_best"))

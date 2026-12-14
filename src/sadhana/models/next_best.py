@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import pandas as pd
 
-COSMETIC = {"D9972", "D8090", "D2962"}
+from sadhana.data.catalog import cosmetic_codes
+
+COSMETIC = cosmetic_codes()
 PRIORITY_WEIGHT = {"urgent": 1.5, "needed": 1.0, "elective": 0.8}
 
 
@@ -22,8 +24,11 @@ def pick(
     fees: dict[str, float],
     marketing_consent: dict[str, bool],
     benefits_this_year: dict[str, float],
+    month: int | None = None,
+    seasons: dict | None = None,
 ) -> pd.DataFrame:
-    """One row per patient with open work: the item to raise, its value and why."""
+    """One row per patient with open work: the item to raise, its value and why. `seasons` (messaging.json
+    cosmetic_seasons) moves cosmetic items up in the months people want them and down the rest of the year."""
     chances = accept_scores.rename(columns={"entity_id": "plan_id", "score": "p_book"})[["plan_id", "p_book"]]
     scored = plan.merge(chances, on="plan_id")
     scored = scored[~scored["code"].isin(COSMETIC) | scored["patient_id"].map(marketing_consent).fillna(False)]
@@ -45,6 +50,9 @@ def pick(
         value=scored["code"].map(fees).fillna(0.0),
         weight=scored["priority"].map(PRIORITY_WEIGHT).fillna(1.0),
     )
+    if seasons and month is not None:
+        factor = seasons["in_season"] if month in seasons["months"] else seasons["out_of_season"]
+        scored.loc[scored["code"].isin(COSMETIC), "weight"] *= factor
     scored["expected_value"] = (scored["p_book"] * scored["value"] * scored["weight"]).round(2)
     best = scored.sort_values(["patient_id", "expected_value"], ascending=[True, False]).drop_duplicates("patient_id")
     best = best.assign(benefits_this_year=best["patient_id"].map(benefits_this_year).fillna(0.0))

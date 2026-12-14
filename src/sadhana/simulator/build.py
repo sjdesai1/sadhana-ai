@@ -84,6 +84,8 @@ def simulate(
     conds[n_chart:n_chart] = sensitivity  # with the chart's own conditions, ahead of those found later
     n_chart += len(sensitivity)
     current = {p.patient_id for p in patients}
+    # elective and cosmetic items noted at each patient's last exam, also after the history
+    plan = charts.add_electives(everyone, all_truths, plan, procs, current, seed)
     sim = Sim(
         office,
         everyone,
