@@ -29,6 +29,19 @@ from sadhana.data.schema import outreach_results
 Row = dict[str, Any]
 
 
+VIA = {"desk_call": "desk_call", "flagged": "huddle"}  # how a target without a message reached the patient
+CLINICAL = ("care_due", "re_present")  # flagged on the huddle sheet, not messaged
+
+
+def _window(cfg: Row, group: str) -> int:
+    """Days until the outcome is known: a confirmation on the visit, care due at the visit itself, the rest 90."""
+    if group == "confirm":
+        return cfg["confirm_window_days"]
+    if group == "care_due":
+        return 0
+    return cfg["window_days"]
+
+
 def load_truth(sim_dir: Path) -> dict[str, Row]:
     """Each patient's hidden traits, plus whether they have really left (moved, switched dentists) even when the
     office does not know: a text cannot bring them back."""
@@ -54,9 +67,23 @@ def load_settings(configs_dir: Path) -> Row:
     return json.loads((configs_dir / "simulator" / "responses.json").read_text())
 
 
-def chances(t: Row, purpose: str, group: str, channel: str, cfg: Row, segment: str = "") -> tuple[float, float]:
-    """(chance of success with no outreach, chance with this outreach) for one person."""
+def chances(
+    t: Row, purpose: str, group: str, channel: str, cfg: Row, segment: str = "", code: str = ""
+) -> tuple[float, float]:
+    """(chance of success with no outreach, chance with this outreach) for one person. Care due and declined
+    treatment are flagged on the huddle sheet (channel "huddle"), not messaged."""
     nat, lift = cfg["natural"], cfg["lift"]
+    if group in ("care_due", "re_present"):
+        c = cfg["clinical"]
+        if group == "care_due":
+            base = c["done_anyway"].get(code, c["done_anyway_other"])
+            effect = c["care_due_effect"] * (0.6 + 0.8 * t["trust_baseline"])
+        else:
+            base = t["trust_baseline"] * (1 - t["price_sensitivity"] / 2) * c["re_present_scale"]
+            effect = c["re_present_effect"] * (1.4 - t["price_sensitivity"])
+        if channel != "huddle":
+            return base, base
+        return base, base + (1 - base) * min(effect, 0.9)
     if group == "confirm":
         miss = min(0.9, t["no_show_rate"] + t["late_cancel_rate"])
         base = 1 - miss
@@ -93,6 +120,7 @@ def respond(
     go through the product's reply agent, so a "Yes" books, an "R" frees a slot that is offered to backups, and
     backups answer those offers the same day."""
     rng = random.Random(f"{seed}|{office['office_id']}|{day}")
+    clinical = random.Random(f"{seed}|{office['office_id']}|{day}|clinical")
     if agent is None:
         agent = ReplyDesk(conn, office, msg_settings, day)
     agent.new_day(day)
@@ -100,7 +128,7 @@ def respond(
     targets = (
         conn.execute(
             text(
-                "SELECT t.target_id, t.patient_id, t.purpose, t.lift_group, t.status, t.segment, m.channel, "
+                "SELECT t.target_id, t.patient_id, t.purpose, t.lift_group, t.status, t.segment, t.code, m.channel, "
                 "m.contact_id FROM outreach_targets t LEFT JOIN messages m USING (target_id) "
                 "WHERE t.targeted_on = :d ORDER BY t.target_id"
             ),
@@ -131,17 +159,17 @@ def respond(
         t = truth.get(r["patient_id"])
         if t is None:
             continue
-        channel = r["channel"] or ("desk_call" if r["status"] == "desk_call" else "")
-        base, p = chances(t, r["purpose"], r["lift_group"], channel, cfg, r["segment"] or "")
-        success = rng.random() < p
+        channel = r["channel"] or VIA.get(r["status"], "")
+        base, p = chances(t, r["purpose"], r["lift_group"], channel, cfg, r["segment"] or "", r["code"] or "")
+        # care due and declined work draw from their own stream, so adding them left every outreach result as it was
+        success = (clinical if r["lift_group"] in CLINICAL else rng).random() < p
         rows.append(
             {
                 "office_id": office["office_id"],
                 "target_id": r["target_id"],
                 "patient_id": r["patient_id"],
                 "success": success,
-                "observed_on": day
-                + timedelta(days=cfg["confirm_window_days" if r["lift_group"] == "confirm" else "window_days"]),
+                "observed_on": day + timedelta(days=_window(cfg, r["lift_group"])),
             }
         )
         if r["channel"] not in ("sms", "email"):
@@ -317,7 +345,7 @@ def true_lift(conn: Connection, truth: dict[str, Row], cfg: Row, group: str, seg
     the outreach they actually got, in the same terms as the estimate."""
     rows = conn.execute(
         text(
-            "SELECT t.patient_id, t.purpose, t.status, m.channel, t.segment FROM outreach_targets t "
+            "SELECT t.patient_id, t.purpose, t.status, m.channel, t.segment, t.code FROM outreach_targets t "
             "LEFT JOIN messages m USING (target_id) WHERE t.arm = 'outreach' AND t.lift_group = :g "
             "AND (CAST(:s AS text) IS NULL OR t.segment = :s)"
         ),
@@ -325,11 +353,11 @@ def true_lift(conn: Connection, truth: dict[str, Row], cfg: Row, group: str, seg
     ).all()
     base = with_ = 0.0
     n = 0
-    for pid, purpose, status, channel, seg in rows:
+    for pid, purpose, status, channel, seg, code in rows:
         if pid not in truth:
             continue
-        ch = channel or ("desk_call" if status == "desk_call" else "")
-        b, p = chances(truth[pid], purpose, group, ch, cfg, seg or "")
+        ch = channel or VIA.get(status, "")
+        b, p = chances(truth[pid], purpose, group, ch, cfg, seg or "", code or "")
         base, with_, n = base + b, with_ + p, n + 1
     base, with_ = base / n, with_ / n
     return (with_ - base) / (1 - base)

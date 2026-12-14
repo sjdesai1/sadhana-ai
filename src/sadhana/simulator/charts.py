@@ -49,7 +49,7 @@ class Tooth:
 class Condition:
     patient_id: str
     tooth: str
-    condition: str  # caries, cracked, failing_restoration, impacted, periapical, missing_unreplaced
+    condition: str  # caries, cracked, failing_restoration, impacted, periapical, missing_unreplaced, sensitivity
     severity: str  # early, moderate, deep, ""
     diagnosed: bool
     found_on: str = ""  # filled in by the history: exam or emergency where it was found
@@ -286,6 +286,34 @@ def generate(
         perio.append(c)
         plan += d
     return teeth, conds, perio, plan
+
+
+SRP_NOT_PROPOSED = 0.3  # charted gum disease with no deep cleaning ever proposed: under-treated perio, a common gap
+SENSITIVITY = 0.12  # adults with gum disease or grinding who report sensitive teeth
+SRP = ("D4341", "D4342")
+
+
+def add_gaps(
+    patients: list[Patient], truths: list[Truth], perio: list[Perio], conds: list[Condition], plan: list[PlanItem],
+    seed: int,
+) -> tuple[list[PlanItem], list[Condition]]:  # fmt: skip
+    """Gaps a busy office leaves in its charts, applied after the history so every other draw in the simulation stays
+    where it was: for some charted gum disease no deep cleaning was ever proposed (items never acted on are taken
+    off, as if never charted), and some adults have sensitivity on the chart. Returns the plan, and the conditions
+    added."""
+    by_pid = {p.patient_id: (p, t) for p, t in zip(patients, truths, strict=True)}
+    acted = {x.patient_id for x in plan if x.code in SRP and x.status != "proposed"}
+    drop: set[str] = set()
+    added: list[Condition] = []
+    for pr in perio:
+        p, t = by_pid[pr.patient_id]
+        rng = random.Random(f"gaps-{pr.patient_id}-{seed}")
+        stage2 = pr.charted_stage in ("stage_2", "stage_3", "stage_4") and not pr.maintenance
+        if stage2 and pr.patient_id not in acted and rng.random() < SRP_NOT_PROPOSED:
+            drop.add(pr.patient_id)
+        if p.age >= 18 and (pr.true_stage != "healthy" or t.grinding) and rng.random() < SENSITIVITY:
+            added.append(Condition(p.patient_id, "", "sensitivity", "", True))
+    return [x for x in plan if not (x.patient_id in drop and x.code in SRP)], added
 
 
 def write(teeth: list[Tooth], conds: list[Condition], perio: list[Perio], plan: list[PlanItem], out_dir: Path) -> Path:

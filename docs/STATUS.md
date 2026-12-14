@@ -60,7 +60,7 @@ Product versions (v1 launch, then v2 to v5), pricing and verticals: `docs/strate
   each office's own patients; graded against each office's truth after the last scorecard run
 - Outreach effects checked against published trials (docs/12_benchmarks.md): the simulator sits in range; the
   planner's assumed lifts halved to match (recall 15%, treatment 7%) and it uses the pooled lift
-- Last updated with: outreach effects checked against published trials, the revenue plan for the rest of v1
+- Last updated with: care due and declined treatment on the huddle sheet, measured against a held-back group
 
 ## Known limits
 
@@ -121,9 +121,10 @@ Demo mode (2 parts):
 Revenue items folded into v1 (one branch each, in order; each measured on the report against a held-back group or
 flagged against not flagged):
 1. Outreach effects against published trials: done
-2. Clinical gap checks on the huddle sheet, for the dentist and hygienist only: preventive care the plan covers
+2. Clinical gap checks on the huddle sheet (docs/35_m32_care_due.md): done. For the dentist and hygienist only: preventive care the plan covers
    and the patient is due for (bitewings, full X-rays, children's fluoride, sealants), gum disease with no deep
-   cleaning, Arestin, desensitizing, oral cancer screening, declined treatment to present again
+   cleaning, Arestin, desensitizing, declined treatment to present again (oral cancer screening adjuncts left out:
+   not clinically appropriate as a routine charge)
 3. Treatment acceptance: financing offers when cost is the obstacle; the full cosmetic and elective list (take-home
    whitening, resin veneers, bonding, microabrasion, tooth-colored replacements of sound old fillings and crowns,
    gum contouring, teen aligners, sports guards, retainers, sleep apnea appliances; Botox and fillers off until NY

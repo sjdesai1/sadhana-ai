@@ -15,7 +15,19 @@ from sadhana.practice import huddle
 from sadhana.simulator.population import SIM_TODAY
 
 OFFICE = "group_queens"
-KINDS = {"at_risk", "balance", "insurance", "treatment", "likely_to_leave", "family", "cosmetic", "same_day", "late"}
+KINDS = {
+    "at_risk",
+    "balance",
+    "insurance",
+    "treatment",
+    "likely_to_leave",
+    "family",
+    "cosmetic",
+    "same_day",
+    "late",
+    "care_due",
+    "re_present",
+}
 
 
 @pytest.fixture(scope="module")

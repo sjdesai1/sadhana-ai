@@ -15,6 +15,8 @@ D4341,Scaling root planing per quad 4+ teeth,periodontal,basic,1,60,0,hygienist;
 D4342,Scaling root planing per quad 1-3 teeth,periodontal,basic,1,45,0,hygienist;dentist,none,local_anesthesia,any,,,240,0,15,1 per quad per 24 months,0,0,estimate; hygienist needs anesthesia cert
 D4355,Full mouth debridement,periodontal,basic,1,60,0,hygienist,none,,any,,,250,0,10,1 per 60 months,0,0,estimate from Manhattan price lists
 D4910,Perio maintenance,periodontal,basic,1,60,0,hygienist,none,,any,,,225,0,10,4 per 12 months,0,0,estimate from Manhattan price lists
+D4381,Local antimicrobial per tooth,periodontal,basic,1,10,0,dentist,none,,any,,,95,0,35,1 per tooth per 12 months,0,0,estimate; Arestin into a pocket still deep after scaling and root planing
+D9910,Desensitizing medicament,adjunctive,basic,1,5,0,hygienist;dentist,none,,any,,,70,0,5,2 per 12 months,0,0,estimate; topical agent for sensitive teeth
 D4260,Osseous surgery per quad,periodontal,major,1,90,90,dentist,rda,,senior,perio,,1600,0,60,1 per quad per 36 months,0,0,estimate; usually periodontist
 D2330,Anterior composite one surface,restorative,basic,1,30,30,dentist,rda;dental_assistant,,any,,,280,0,18,,0,0,Manhattan fillings 200-600
 D2391,Posterior composite one surface,restorative,basic,1,30,30,dentist,rda;dental_assistant,,any,,,300,0,18,,0,0,Manhattan fillings 200-600

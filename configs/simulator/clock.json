@@ -61,7 +61,13 @@
     },
     "child_cleaning_under": 14,
     "bitewings_every_months": 12,
-    "full_xrays_every_years": 5
+    "full_xrays_every_years": 5,
+    "preventive_skip": {
+      "bitewings": 0.2,
+      "full_xrays": 0.25,
+      "child_fluoride": 0.3,
+      "note": "share of visits where due care is not done (a running-late hygiene column, a patient who declines, nobody checked the chart): assumptions until a pilot office's history shows its own rate. These are the gaps the huddle's care-due check finds"
+    }
   },
   "outcomes": {
     "note": "With the office's own reminder texts: about 4-5% no-shows and 4% late cancels. Henry Schein One's 2026 Catalyst Index puts the DSO average at 3% no-shows and 5% cancellations; solo offices run a little higher (docs/12_benchmarks.md)",

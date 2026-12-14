@@ -79,6 +79,10 @@ def simulate(
     appts, appt_truth, procs, hist, flows = history.run(
         office, everyone, all_truths, teeth, conds, perio, plan, configs_dir, former_ids, seed=seed, coverage=coverage
     )
+    # gaps a busy office leaves in its charts, after the history so nothing above moves (docs/35_m32_care_due.md)
+    plan, sensitivity = charts.add_gaps(everyone, all_truths, perio, conds, plan, seed)
+    conds[n_chart:n_chart] = sensitivity  # with the chart's own conditions, ahead of those found later
+    n_chart += len(sensitivity)
     current = {p.patient_id for p in patients}
     sim = Sim(
         office,

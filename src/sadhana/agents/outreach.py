@@ -24,10 +24,12 @@ from sqlalchemy import Connection, insert, text
 
 from sadhana.agents import desk, reply_signal, uplift
 from sadhana.config import settings as app_settings
+from sadhana.data.queries import office_fees
 from sadhana.data.schema import messages, outreach_targets
 from sadhana.messaging.policy import Policy
 from sadhana.messaging.templates import language_code, render
 from sadhana.optimizer import reminders
+from sadhana.practice import gaps
 
 Row = dict[str, Any]
 
@@ -166,7 +168,16 @@ class OutreachAgent:
                 text("SELECT patient_id, lift_group FROM outreach_targets WHERE targeted_on > :d"), {"d": since}
             )
         }
-        done = {r[0] for r in self.conn.execute(text("SELECT patient_id FROM outreach_results WHERE success"))}
+        done = {
+            r[0]
+            for r in self.conn.execute(
+                text(
+                    "SELECT r.patient_id FROM outreach_results r JOIN outreach_targets t USING (target_id) "
+                    # care done at a visit is not a booking: it does not end recall or treatment outreach
+                    "WHERE r.success AND t.lift_group NOT IN ('care_due', 're_present')"
+                )
+            )
+        }
         done |= {
             r[0]
             for r in self.conn.execute(
@@ -341,6 +352,7 @@ class OutreachAgent:
                     "reason": t.reason,
                 }
             )
+        target_rows += self._clinical_flags(day)
         if target_rows:
             self.conn.execute(insert(outreach_targets), target_rows)
         if sent_rows:
@@ -348,6 +360,37 @@ class OutreachAgent:
         self._review_requests(day, policy)
         self._day_before_calls(day)
         return targets
+
+    def _clinical_flags(self, day: date) -> list[Row]:
+        """Care due and declined treatment for the patients seen today, as the huddle sheet flags them: one target per
+        item, held back (no flag) for the same share as outreach, so the report can measure what the flags add. No
+        message goes out; the outcome is whether the item is done at the visit (or booked, for declined work)."""
+        visits = self.conn.execute(
+            text(
+                "SELECT patient_id, appt_id, coalesce(codes, '') FROM appointments WHERE date = :d "
+                "AND status IN ('scheduled', 'completed') ORDER BY appt_id"
+            ),  # fmt: skip
+            {"d": day},
+        ).all()
+        if not visits:
+            return []
+        appt = {pid: a for pid, a, _ in visits}
+        booked = {pid: set(c.split()) for pid, _, c in visits}
+        fees = office_fees(self.office, app_settings.configs_dir)
+        found = gaps.find(self.conn, sorted(appt), day, fees, app_settings.configs_dir, booked)
+        office_id, share, rows = self.office["office_id"], self.s["holdout_share"], []
+        for pid, items in sorted(found.items()):
+            for g in items:
+                held = gaps.held_back(office_id, g, share)
+                rows.append({
+                    "office_id": office_id, "target_id": f"{g.kind[0]}-{day:%Y%m%d}-{pid}-{g.code}{g.tooth}",
+                    "patient_id": pid, "purpose": g.kind, "lift_group": g.kind, "ref_id": appt[pid],
+                    "segment": self.segment(pid, day),
+                    "code": g.code, "targeted_on": day, "arm": "holdout" if held else "outreach",
+                    "status": "held_out" if held else "flagged",
+                    "reason": "holdout group" if held else "on the huddle sheet for the dentist and hygienist",
+                })  # fmt: skip
+        return rows
 
     def _review_requests(self, day: date, policy: Policy) -> None:
         """A Google review request after a completed visit. Every patient seen is asked: no score, survey, mood or
