@@ -7,7 +7,7 @@
   "outreach_lift": {"recall": 0.15, "treatment": 0.07},
   "outreach_lift_note": "Assumed until a measured lift (pooled across the office's lift_pool) rests on min_holdout_for_lift people held back. Recall: reminder and recall trials for due preventive care (Cochrane CD003941: risk ratio 1.29 for texts, risk difference about 8 points) on about 40% of overdue patients booking within 90 days on their own, 13% to 19% of the rest moved. Treatment: no trial measures follow-up on unscheduled treatment; the simulator's own value (docs/12_benchmarks.md). Were 0.3 and 0.15",
   "min_holdout_for_lift": 100,
-  "priority_weight": {"urgent": 1.5, "needed": 1.0, "elective": 0.8},
+  "priority_weight": {"urgent": 1.5, "needed": 1.0, "elective": 0.8, "cosmetic": 0.8},
   "off_preference_factor": 0.85,
   "candidates_per_column": 500,
   "at_risk_threshold": 0.15,

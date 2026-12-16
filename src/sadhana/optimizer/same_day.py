@@ -65,7 +65,9 @@ def offers(
 
     chance = dict(zip(accept["entity_id"], accept["score"], strict=True))
     items = plan[plan["status"].isin(("proposed", "accepted")) & plan["priority"].isin(cfg["priorities"])]
-    items = items[~items["code"].isin(COSMETIC) & items["code"].isin(planner.catalog)]
+    items = items[
+        ~items["code"].isin(COSMETIC) & ~items["priority"].eq("cosmetic") & items["code"].isin(planner.catalog)
+    ]
     waits_for = {(r.patient_id, r.tooth) for r in items.itertuples() if r.code in ROOT_CANAL or r.code == "D6010"}
     payer = dict(zip(patients["patient_id"], patients["payer"], strict=True))
     first = booked.sort_values(["date", "start", "appt_id"]).drop_duplicates("patient_id")

@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import linear_sum_assignment
 
-from sadhana.data.catalog import cosmetic_codes
+from sadhana.data.catalog import cosmetic_codes, is_cosmetic
 from sadhana.economics.engine import build, can_perform, inputs_for
 from sadhana.models import reasons as R
 from sadhana.office_calendar import WINDOWS, Calendar, hhmm, holidays, to_min
@@ -206,7 +206,7 @@ class Planner:
             pid = r.patient_id
             if pid in busy_patients or pid not in info.index or r.plan_id not in chance:
                 continue
-            if r.code in COSMETIC and not info.loc[pid].get("marketing_consent", False):
+            if is_cosmetic(r.code, r.priority) and not info.loc[pid].get("marketing_consent", False):
                 continue
             needs_first = r.code in ("D2950", "D2740", "D6057", "D6065") and (pid, r.tooth) in blocked
             if needs_first or r.code not in self.catalog:

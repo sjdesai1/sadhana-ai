@@ -65,13 +65,17 @@ class Policy:
             return "weekly cap"
         return ""
 
-    def decide(self, patient_id: str, purpose: str, day: date, code: str = "") -> tuple[str, Decision]:
-        """(contact, decision) for one message about one patient."""
+    def decide(
+        self, patient_id: str, purpose: str, day: date, code: str = "", cosmetic: bool | None = None
+    ) -> tuple[str, Decision]:
+        """(contact, decision) for one message about one patient. `cosmetic`: the item is cosmetic however its code
+        reads (charted so by the dentist); by default, by its code."""
         contact_id = self.contact_for(patient_id, day)
         c = self.patients[contact_id]
         if purpose not in self.s["care_purposes"]:
             return contact_id, Decision("none", "blocked", f"unknown purpose {purpose}")
-        if code in self.s["cosmetic_codes"] and not c.get("marketing_consent"):
+        cosmetic = code in self.s["cosmetic_codes"] if cosmetic is None else cosmetic
+        if cosmetic and not c.get("marketing_consent"):
             return contact_id, Decision("none", "blocked", "cosmetic without marketing consent")
         if not self.can_send_on(day, time.fromisoformat(self.s["send_at"])):
             return contact_id, Decision("none", "blocked", "outside send days or quiet hours")

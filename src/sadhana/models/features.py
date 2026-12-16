@@ -339,12 +339,12 @@ def cosmetic_frame(data: dict[str, pd.DataFrame], today: date, cosmetic_codes: l
         return rows
     rows["at"] = t
     plan = data["plan"][data["plan"]["diagnosed_on"] < t]
-    cosmetic = plan["code"].isin(cosmetic_codes)
+    cosmetic = plan["code"].isin(cosmetic_codes) | plan["priority"].eq("cosmetic")
     rows["interested"] = rows["patient_id"].isin(set(plan[cosmetic]["patient_id"])).astype(int)
     other = plan[~cosmetic]
     decided = other[other["status"].isin(("accepted", "scheduled", "completed", "declined"))]
     took = decided[~decided["status"].eq("declined")]
-    elective = other[other["priority"].eq("elective")]
+    elective = other[other["priority"].isin(("elective", "cosmetic"))]
 
     def count(df: pd.DataFrame) -> pd.Series:
         return rows["patient_id"].map(df.groupby("patient_id").size()).fillna(0)
@@ -404,7 +404,7 @@ def treatment_frame(
     for c in ("preventive", "basic", "major", "none"):
         rows[f"class_{c}"] = cls.eq(c).astype(int)
     rows["urgent"] = rows["priority"].eq("urgent").astype(int)
-    rows["elective"] = rows["priority"].eq("elective").astype(int)
+    rows["elective"] = rows["priority"].isin(("elective", "cosmetic")).astype(int)
     same_day = rows.groupby(["patient_id", "diagnosed_on"])
     rows["plan_items_that_day"] = same_day["plan_id"].transform("size")
     rows["plan_value_that_day"] = same_day["fee"].transform("sum")

@@ -329,18 +329,58 @@ ELECTIVES = (
 )
 
 
+FRONT = {"6", "7", "8", "9", "10", "11"}
+BACK = {str(n) for n in (*range(2, 6), *range(12, 16), *range(18, 22), *range(27, 32))}  # premolars and molars
+COMPOSITE = {1: "D2391", 2: "D2392", 3: "D2393"}
+
+
+def _by_reason(
+    p: Patient, t: Truth, teeth: list[Tooth], busy: set[str], rng: random.Random
+) -> list[tuple[str, str, str]]:
+    """Cosmetic work whose codes are also needed care, charted as cosmetic (priority "cosmetic"): (code, tooth,
+    reason). Only for adults with a cosmetic interest, and never on a tooth with work already open."""
+    if t.cosmetic_interest <= 0.5 or p.age < 18:
+        return []
+    out = []
+    mine = [x for x in teeth if x.present and x.tooth not in busy]
+    front_bare = [x for x in mine if x.tooth in FRONT and x.restoration == "none"]
+    if p.age <= 70 and front_bare and rng.random() < 0.05:
+        out.append(("D2330", rng.choice(front_bare).tooth, "chipped front tooth, wants it bonded"))
+    old_fillings = [x for x in mine if x.tooth in BACK and x.restoration == "filling" and x.restoration_age_years >= 10]
+    if 25 <= p.age <= 75 and old_fillings and rng.random() < 0.12:
+        x = rng.choice(old_fillings)
+        code = COMPOSITE[min(3, max(1, x.filling_surfaces))]
+        out.append((code, x.tooth, "old silver filling, still sound, wants it tooth-colored"))
+    old_crowns = [x for x in mine if x.tooth in FRONT and x.restoration == "crown" and x.restoration_age_years >= 15]
+    if old_crowns and rng.random() < 0.10:
+        out.append(("D2740", rng.choice(old_crowns).tooth, "old crown, sound, shows a dark line at the gum"))
+    if 20 <= p.age <= 60 and rng.random() < 0.02:
+        out.append(("D4211", "Q1", "uneven gum line, wants it evened out"))
+    return out
+
+
 def add_electives(
     patients: list[Patient], truths: list[Truth], plan: list[PlanItem], procedures: list, current: set[str],
-    seed: int,
+    seed: int, teeth: list[Tooth] | None = None,
 ) -> list[PlanItem]:  # fmt: skip
-    """Elective and cosmetic items noted at each current patient's last exam, applied after the history like the
-    gaps, so nothing else moves. Proposed, never acted on yet: the treatment follow-up (opt-in and the dentist's
-    approval for anything cosmetic) is where they are worked."""
-    last_exam: dict[str, str] = {}
+    """Elective and cosmetic items noted at one of each current patient's exams, any of them, so they build up over
+    time as in a real chart (noting them all at the last exam made the cosmetic model's label jump in the most
+    recent months and its calibration fail). Applied after the history like the gaps, so nothing else moves.
+    Proposed, never acted on yet: the treatment follow-up (opt-in and the dentist's approval for anything cosmetic)
+    is where they are worked."""
+    exams: dict[str, list[str]] = {}
     for x in procedures:
-        if x.code in ("D0120", "D0150") and x.date > last_exam.get(x.patient_id, ""):
-            last_exam[x.patient_id] = x.date
+        if x.code in ("D0120", "D0150"):
+            exams.setdefault(x.patient_id, []).append(x.date)
+    last_exam = {pid: sorted(d) for pid, d in exams.items()}  # every exam, oldest first
     have = {(x.patient_id, x.code) for x in plan}
+    open_teeth: dict[str, set[str]] = {}
+    for x in plan:
+        if x.status in ("proposed", "accepted", "scheduled"):
+            open_teeth.setdefault(x.patient_id, set()).add(x.tooth)
+    teeth_of: dict[str, list[Tooth]] = {}
+    for x in teeth or []:
+        teeth_of.setdefault(x.patient_id, []).append(x)
     n = max((int(x.plan_id[1:]) for x in plan if x.plan_id[1:].isdigit()), default=0)  # ids carry on past the last
     out = list(plan)
     for p, t in zip(patients, truths, strict=True):
@@ -355,7 +395,12 @@ def add_electives(
             if rng.random() < chance:
                 n += 1
                 out.append(PlanItem(p.patient_id, tooth, code, reason, "elective", "proposed", f"T{n:06d}",
-                                    last_exam[p.patient_id]))  # fmt: skip
+                                    rng.choice(last_exam[p.patient_id])))  # fmt: skip
+        busy = open_teeth.get(p.patient_id, set())
+        for code, tooth, reason in _by_reason(p, t, teeth_of.get(p.patient_id, []), busy, rng):
+            n += 1
+            out.append(PlanItem(p.patient_id, tooth, code, reason, "cosmetic", "proposed", f"T{n:06d}",
+                                rng.choice(last_exam[p.patient_id])))  # fmt: skip
     return out
 
 

@@ -11,6 +11,7 @@ D1110,Adult cleaning,preventive,preventive,1,60,0,hygienist,none,,any,,,210,0,10
 D1120,Child cleaning,preventive,preventive,1,45,0,hygienist,none,,any,,,150,0,8,2 per 12 months,0,0,estimate from Manhattan price lists
 D1206,Fluoride varnish,preventive,preventive,1,5,0,hygienist;rda,none,,any,,,65,0,4,2 per 12 months,0,0,estimate; RDA may apply topical anticariogenic agents
 D1351,Sealant per tooth,preventive,preventive,1,10,0,hygienist;dentist,none,,any,,,85,0,6,1 per tooth per 36 months,0,0,estimate; NY assistants cannot place sealants
+D4211,Gum contouring 1-3 teeth per quadrant,periodontal,basic,1,45,45,dentist,rda,,any,,,500,0,15,1 per quad per 36 months,0,0,estimate; gingivoplasty; cosmetic when charted so
 D4341,Scaling root planing per quad 4+ teeth,periodontal,basic,1,60,0,hygienist;dentist,none,local_anesthesia,any,,,340,0,20,1 per quad per 24 months,0,0,Manhattan range 260-420 per quad; hygienist needs anesthesia cert
 D4342,Scaling root planing per quad 1-3 teeth,periodontal,basic,1,45,0,hygienist;dentist,none,local_anesthesia,any,,,240,0,15,1 per quad per 24 months,0,0,estimate; hygienist needs anesthesia cert
 D4355,Full mouth debridement,periodontal,basic,1,60,0,hygienist,none,,any,,,250,0,10,1 per 60 months,0,0,estimate from Manhattan price lists

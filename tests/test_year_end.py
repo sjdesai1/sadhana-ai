@@ -67,7 +67,12 @@ def test_cosmetic_is_only_for_patients_who_agreed_to_marketing(engine, ye) -> No
     with office_session(engine, OFFICE) as conn:
         consent = dict(conn.execute(text("SELECT patient_id, marketing_consent FROM patients")).tuples().all())
     assert all(consent[p] for p in ye.cosmetic["patient_id"])
-    assert set(ye.cosmetic["code"]) <= set(cfg["cosmetic_codes"])
+    with office_session(engine, OFFICE) as conn:
+        charted = {p for (p,) in conn.execute(text("SELECT plan_id FROM treatment_plan WHERE priority = 'cosmetic'"))}
+    assert all(
+        c in cfg["cosmetic_codes"] or p in charted
+        for c, p in zip(ye.cosmetic["code"], ye.cosmetic["plan_id"], strict=True)
+    )
     assert all("out of pocket" in x for x in ye.cosmetic["note"])
 
 

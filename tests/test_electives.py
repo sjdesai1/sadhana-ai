@@ -73,3 +73,57 @@ def test_cosmetic_items_move_up_in_season() -> None:
     in_season = nb.pick(plan, accept, fees, {"p": True}, {}, 12, seasons)
     assert out_of_season.iloc[0]["code"] == "D2391" and in_season.iloc[0]["code"] == "D9972"
     assert nb.pick(plan, accept, fees, {"p": False}, {}, 12, seasons).iloc[0]["code"] == "D2391"  # opt-in only
+
+
+BY_REASON = {"D2330", "D2391", "D2392", "D2393", "D2740", "D4211"}
+
+
+def test_cosmetic_by_code_or_by_how_it_was_charted() -> None:
+    from sadhana.data.catalog import is_cosmetic
+
+    assert is_cosmetic("D9972") and is_cosmetic("D9972", "elective")
+    assert is_cosmetic("D2391", "cosmetic") and not is_cosmetic("D2391", "needed") and not is_cosmetic("D2391")
+
+
+def test_simulated_charts_mark_shared_code_work_cosmetic(solo_sim) -> None:
+    truth = {t.patient_id: t for t in solo_sim.truths}
+    by_pid = {p.patient_id: p for p in solo_sim.patients}
+    items = [x for x in solo_sim.plan if x.priority == "cosmetic"]
+    assert items and {x.code for x in items} <= BY_REASON and {"D2391", "D2392"} & {x.code for x in items}
+    teeth = {(t.patient_id, t.tooth): t for t in solo_sim.teeth}
+    for x in items:
+        assert truth[x.patient_id].cosmetic_interest > 0.5 and by_pid[x.patient_id].age >= 18
+        assert x.status == "proposed" and x.diagnosed_on
+        if x.code in ("D2391", "D2392", "D2393"):
+            assert teeth[(x.patient_id, x.tooth)].restoration == "filling"
+        if x.code == "D2740":
+            assert teeth[(x.patient_id, x.tooth)].restoration == "crown"
+    # the same codes as needed care stay needed care
+    assert any(x.code in ("D2391", "D2392") and x.priority != "cosmetic" for x in solo_sim.plan)
+
+
+def test_charted_cosmetic_work_is_opt_in_only() -> None:
+    plan = pd.DataFrame(
+        [
+            {
+                "patient_id": "p",
+                "plan_id": "a",
+                "code": "D2391",
+                "tooth": "3",
+                "priority": "cosmetic",
+                "status": "proposed",
+            },
+            {
+                "patient_id": "p",
+                "plan_id": "b",
+                "code": "D2392",
+                "tooth": "14",
+                "priority": "needed",
+                "status": "proposed",
+            },
+        ]
+    )
+    accept = pd.DataFrame({"entity_id": ["a", "b"], "score": [0.9, 0.1]})
+    fees = {"D2391": 300.0, "D2392": 380.0}
+    assert nb.pick(plan, accept, fees, {"p": False}, {}).iloc[0]["plan_id"] == "b"
+    assert nb.pick(plan, accept, fees, {"p": True}, {}).iloc[0]["plan_id"] == "a"

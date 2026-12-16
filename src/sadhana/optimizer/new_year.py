@@ -20,6 +20,7 @@ from typing import Any
 import pandas as pd
 from sqlalchemy import Connection, insert, text
 
+from sadhana.data.catalog import cosmetic_codes
 from sadhana.data.queries import office_fees
 from sadhana.data.schema import new_year_restart
 
@@ -28,7 +29,8 @@ COLS = ["patient_id", "reason", "used_last_year", "plan_id", "code", "open_items
 
 
 def load_settings(configs_dir: Path) -> Row:
-    return json.loads((configs_dir / "new_year.json").read_text())
+    cfg = json.loads((configs_dir / "new_year.json").read_text())
+    return {**cfg, "cosmetic_codes": sorted(cosmetic_codes(configs_dir))}  # the catalog's list, never a copy
 
 
 @dataclass
@@ -69,7 +71,8 @@ def restart_list(conn: Connection, today: date, fees: dict[str, float], cfg: Row
         conn.execute(
             text(
                 "SELECT patient_id, plan_id, code, status, status_on FROM treatment_plan "
-                "WHERE status IN ('proposed', 'accepted', 'declined') ORDER BY patient_id, plan_id"
+                "WHERE status IN ('proposed', 'accepted', 'declined') AND priority IS DISTINCT FROM 'cosmetic' "
+                "ORDER BY patient_id, plan_id"
             )
         ).all(),
         columns=["patient_id", "plan_id", "code", "status", "status_on"],
