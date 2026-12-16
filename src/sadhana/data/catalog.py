@@ -11,6 +11,15 @@ from pathlib import Path
 
 from sadhana.config import settings
 
+COSMETIC_PRIORITY = "cosmetic"  # an item whose code is also needed care (bonding, a tooth-colored replacement, gum
+# contouring) is cosmetic when the dentist charts it so: the plan item's priority. At the pilot this maps from how the
+# office marks elective work in its practice software
+
+
+def is_cosmetic(code: str, priority: str | None = None) -> bool:
+    """Cosmetic by its code (the catalog's cosmetic category) or by how it was charted (priority "cosmetic")."""
+    return code in cosmetic_codes() or priority == COSMETIC_PRIORITY
+
 
 @lru_cache
 def cosmetic_codes(configs_dir: Path | None = None) -> frozenset[str]:

@@ -12,6 +12,7 @@ import pytest
 from sqlalchemy import text
 
 from sadhana.config import settings
+from sadhana.data.catalog import cosmetic_codes
 from sadhana.data.db import office_session
 from sadhana.models import features as F
 from sadhana.models.run import run_office
@@ -20,7 +21,7 @@ from sadhana.practice import huddle
 from sadhana.simulator.population import SIM_TODAY
 
 OFFICE = "group_queens"
-COSMETIC = ["D9972", "D8090", "D2962"]
+COSMETIC = sorted(cosmetic_codes())
 
 
 def _tiny() -> dict[str, pd.DataFrame]:

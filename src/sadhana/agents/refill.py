@@ -18,6 +18,7 @@ from sqlalchemy import Connection, insert, text
 
 from sadhana.agents.outreach import friendly
 from sadhana.agents.scheduling import Scheduler, _hhmm
+from sadhana.data.catalog import is_cosmetic
 from sadhana.data.schema import messages, refill_offers
 from sadhana.messaging.policy import Policy
 from sadhana.messaging.templates import render
@@ -97,8 +98,9 @@ def offer(
             break
         if c["patient_id"] in offered or c["patient_id"] in asked:
             continue
-        contact, d = policy.decide(c["patient_id"], "slot_offer", day, c["code"])
-        if d.status != "messaged" or c["code"] in settings["cosmetic_codes"]:
+        cosmetic = is_cosmetic(c["code"], c.get("priority"))
+        contact, d = policy.decide(c["patient_id"], "slot_offer", day, c["code"], cosmetic)
+        if d.status != "messaged" or cosmetic:
             continue
         policy.remember(contact, day)
         offer_id = f"o-{key}-{c['patient_id']}"  # one offer per patient per slot

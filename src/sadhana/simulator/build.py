@@ -85,7 +85,7 @@ def simulate(
     n_chart += len(sensitivity)
     current = {p.patient_id for p in patients}
     # elective and cosmetic items noted at each patient's last exam, also after the history
-    plan = charts.add_electives(everyone, all_truths, plan, procs, current, seed)
+    plan = charts.add_electives(everyone, all_truths, plan, procs, current, seed, teeth)
     sim = Sim(
         office,
         everyone,

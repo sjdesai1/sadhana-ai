@@ -11,6 +11,7 @@ from sqlalchemy import text
 
 from sadhana.benefits.rules import add_months
 from sadhana.config import settings
+from sadhana.data.catalog import cosmetic_codes
 from sadhana.data.db import office_session
 from sadhana.models import features as F
 from sadhana.models.run import run_office
@@ -155,7 +156,7 @@ def test_next_best_is_one_diagnosed_item_per_patient(engine, group_models) -> No
     assert picks and len({p["patient_id"] for p in picks}) == len(picks)
     for p in picks:
         assert p["owner"] == p["patient_id"] and p["status"] in ("proposed", "accepted")
-        if p["code"] in ("D9972", "D8090", "D2962"):
+        if p["code"] in cosmetic_codes():
             assert p["marketing_consent"]
         # chance x fee x priority weight (urgent counts 1.5x); the stored chance is rounded to 4 places
         assert float(p["expected_value"]) <= float(p["p_book"]) * float(p["value"]) * 1.5 + 1

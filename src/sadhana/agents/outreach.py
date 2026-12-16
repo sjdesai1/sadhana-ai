@@ -286,7 +286,7 @@ class OutreachAgent:
             fields["day"], fields["time"] = _friendly(r["date"], str(r["start"]), lang)
         if t.purpose == "treatment":
             nb = self.next_best[self.next_best["patient_id"] == t.patient_id]
-            insured_care = t.code not in self.s["cosmetic_codes"]  # cosmetic is out of pocket: no insurance line
+            insured_care = not self._cosmetic(t)  # cosmetic is out of pocket: no insurance line
             fields["benefits_expiring"] = insured_care and bool(
                 len(nb) and float(nb.iloc[0]["benefits_this_year"] or 0) > 0
             )
@@ -312,6 +312,14 @@ class OutreachAgent:
             "status": "sent",
         }
 
+    def _cosmetic(self, t: Target) -> bool:
+        """By the item's code, or by how the dentist charted it (bonding, a tooth-colored replacement)."""
+        if not hasattr(self, "_cosmetic_items"):
+            self._cosmetic_items = {
+                p for (p,) in self.conn.execute(text("SELECT plan_id FROM treatment_plan WHERE priority = 'cosmetic'"))
+            }
+        return t.code in self.s["cosmetic_codes"] or t.ref_id in self._cosmetic_items
+
     def run_day(self, day: date) -> list[Target]:
         """Pick today's targets, assign arms, check the rules, and send through the (simulated) sender. Front desk
         calls and approvals go to the desk queue."""
@@ -325,9 +333,9 @@ class OutreachAgent:
             if in_holdout(office_id, t.patient_id, t.lift_group, share):
                 t.arm, t.status, t.reason = "holdout", "held_out", "holdout group"
             else:
-                t.contact_id, d = policy.decide(t.patient_id, t.purpose, day, t.code)
+                t.contact_id, d = policy.decide(t.patient_id, t.purpose, day, t.code, self._cosmetic(t))
                 t.status, t.reason, t.channel = d.status, d.reason, d.channel
-                if d.status == "messaged" and t.code in self.s["cosmetic_codes"]:
+                if d.status == "messaged" and self._cosmetic(t):
                     t.status, t.reason = "needs_approval", f"cosmetic follow-up waits for the {approver}"
                     desk.add(self.conn, office_id, self.s, "approval", t.patient_id,
                              "Approve cosmetic follow-up text", day, t.contact_id, t.target_id, approver)  # fmt: skip

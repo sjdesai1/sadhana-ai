@@ -60,7 +60,7 @@ Product versions (v1 launch, then v2 to v5), pricing and verticals: `docs/strate
   each office's own patients; graded against each office's truth after the last scorecard run
 - Outreach effects checked against published trials (docs/12_benchmarks.md): the simulator sits in range; the
   planner's assumed lifts halved to match (recall 15%, treatment 7%) and it uses the pooled lift
-- Last updated with: elective and cosmetic items, part 1 (docs/36_m33_electives.md)
+- Last updated with: treatment acceptance done (cosmetic by code or by how it was charted); items held for real data on the pilot readiness list
 
 ## Known limits
 
@@ -72,6 +72,9 @@ stay open until pooled training and forecasting across offices at the pilot (nee
 - Churn calibration in the part-time hygienist, long-visit and mostly-cash study offices: too few patients leave
   in a year for the predicted rate to settle
 - Recall ranking in the long-visit study office (AUC 0.60, just under the bar)
+- Cosmetic interest calibration in the older, wealthier small office (0.1015 against 0.1, on 336 patients): more
+  cosmetic items on the charts put the model in use there, and its calibration sits at the noise of a sample that
+  size; its ranking is sound (AUC 0.65, 0.72 against the hidden truth)
 - The forecast cannot follow demand that rises or falls through a year: doctor quarter in the older, wealthier
   variant (27% off), hygiene week and quarter and doctor quarter in the Saturday office
 - The boutique's hygiene forecast (14% off by week, 12% by quarter)
@@ -125,18 +128,15 @@ flagged against not flagged):
    and the patient is due for (bitewings, full X-rays, children's fluoride, sealants), gum disease with no deep
    cleaning, Arestin, desensitizing, declined treatment to present again (oral cancer screening adjuncts left out:
    not clinically appropriate as a routine charge)
-3. Treatment acceptance, in parts. Part 1 done (docs/36_m33_electives.md): elective and cosmetic items with codes of
-   their own, the catalog as the one list of cosmetic codes, cosmetic follow-ups timed to the seasons. Part 2:
-   items that share codes with needed treatment (bonding, tooth-colored replacements, gum contouring), cosmetic
-   decided by the item's reason. Part 3: financing offers. Part 4: the membership plan. Scope: financing offers
-   when cost is the obstacle; the full cosmetic and elective list (take-home
-   whitening, resin veneers, bonding, microabrasion, tooth-colored replacements of sound old fillings and crowns,
-   gum contouring, teen aligners, sports guards, retainers, sleep apnea appliances; Botox and fillers off until NY
-   scope is checked), per office, opt-in only, timed to the seasons people want them; a membership plan for cash
-   patients
+3. Treatment acceptance (docs/36_m33_electives.md): done. Elective and cosmetic items with codes of their own,
+   the catalog as the one list of cosmetic codes, cosmetic follow-ups timed to the seasons, and cosmetic work that
+   shares codes with needed care (bonding, tooth-colored replacements, gum contouring) marked by how the dentist
+   charted it. Sleep apnea appliances wait for v2 billing (medical insurance); Botox and fillers stay off until NY
+   scope of practice is checked
 4. Patient outreach: referral asks, new patients who never came back, balance reminders, benefits reminders all year
-5. Owner report: payer mix review, work referred out, cash fees against the area, when to add hygiene hours,
-   schedule template advice
+   (including plans that reset on a date other than January 1: simulated plan years now, from the office's
+   insurance data at the pilot, from the payer with v2's eligibility check)
+5. Owner report: payer mix review, work referred out, when to add hygiene hours, schedule template advice
 
 Pilot readiness, items found so far:
 - The report's running total since the office started, its "at least" narrowing month by month (pooling cannot
@@ -144,6 +144,13 @@ Pilot readiness, items found so far:
 - Real holdout results come in over 90 days: count a month's targets once their 90 days have passed, and label the
   figure for a month still in progress
 - Data-use terms in the BAA that cover pooling lift counts across offices (and pooled model training)
+- Financing offers, built with the first office's financing partner and terms; its held-back group measures the
+  effect (no published figure to simulate)
+- A membership plan for cash patients, built with the office's own price and terms; recurring payments with v2
+  billing, and the state's rules for these plans checked
+- Cash fees against the area, once a source of area fees is chosen (FAIR Health or the ADA fee survey, both paid)
+- Check the simulator's assumptions against the first office's history: how often due care is skipped, how many
+  overdue patients book on their own within 90 days, how often a flag gets care done, cosmetic timing
 
 Before launch, after the build (one at a time):
 - Conversations with dentists and office managers in the territory

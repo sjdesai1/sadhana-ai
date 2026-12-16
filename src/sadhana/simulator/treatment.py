@@ -38,7 +38,7 @@ ROOT_CANAL = {"D3310", "D3320", "D3330"}
 AFTER_ROOT_CANAL = {"D2950", "D2740"}
 IMPLANT_RESTORE = {"D6057", "D6065"}
 COSMETIC = cosmetic_codes()
-PRIORITY = {"urgent": 0, "needed": 1, "elective": 2}
+PRIORITY = {"urgent": 0, "needed": 1, "elective": 2, "cosmetic": 2}
 OPEN = {"proposed", "accepted", "scheduled"}
 DONE = {"completed", "declined", "referred"}
 FOLLOWUP_MIN = 20
@@ -304,7 +304,7 @@ class TreatmentMixin:
                 + boost
                 + shift[pri]
             )
-            if any(x.code in COSMETIC for x in group):
+            if any(x.code in COSMETIC or x.priority == "cosmetic" for x in group):
                 z += tx["cosmetic_interest"] * (t.cosmetic_interest - 0.5)
             if insured and d.month in (10, 11, 12):
                 z += tx["year_end_insured_boost"]

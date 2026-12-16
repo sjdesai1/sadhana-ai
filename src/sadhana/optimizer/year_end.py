@@ -26,6 +26,7 @@ from typing import Any
 import pandas as pd
 from sqlalchemy import Connection, insert, text
 
+from sadhana.data.catalog import cosmetic_codes
 from sadhana.data.queries import office_fees
 from sadhana.data.schema import year_end_checkups, year_end_cosmetic, year_end_notes
 
@@ -33,7 +34,8 @@ Row = dict[str, Any]
 
 
 def load_settings(configs_dir: Path) -> Row:
-    return json.loads((configs_dir / "year_end.json").read_text())
+    cfg = json.loads((configs_dir / "year_end.json").read_text())
+    return {**cfg, "cosmetic_codes": sorted(cosmetic_codes(configs_dir))}  # the catalog's list, never a copy
 
 
 def in_window(today: date, cfg: Row) -> bool:
@@ -139,7 +141,7 @@ def benefit_notes(conn: Connection, today: date, fees: dict[str, float], cfg: Ro
     for pid, code in conn.execute(
         text(
             "SELECT patient_id, code FROM treatment_plan WHERE status IN ('proposed', 'accepted') "
-            "ORDER BY patient_id, diagnosed_on, plan_id"
+            "AND priority IS DISTINCT FROM 'cosmetic' ORDER BY patient_id, diagnosed_on, plan_id"
         )
     ).tuples():
         if code not in cosmetic:  # insurance does not pay for cosmetic work
@@ -170,7 +172,7 @@ def cosmetic_for_review(conn: Connection, fees: dict[str, float], cfg: Row) -> p
         text(
             "SELECT t.patient_id, t.plan_id, t.code FROM treatment_plan t JOIN patients p USING (patient_id) "
             "JOIN patient_status s USING (patient_id) WHERE t.status IN ('proposed', 'accepted') "
-            "AND t.code = ANY(:c) AND p.marketing_consent AND s.status = 'active' "
+            "AND (t.code = ANY(:c) OR t.priority = 'cosmetic') AND p.marketing_consent AND s.status = 'active' "
             "ORDER BY t.patient_id, t.plan_id"
         ),
         {"c": cfg["cosmetic_codes"]},

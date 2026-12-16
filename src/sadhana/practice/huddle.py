@@ -142,7 +142,8 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
         r["patient_id"]
         for r in _rows(
             conn,
-            "SELECT DISTINCT patient_id FROM treatment_plan WHERE code = ANY(:c) AND patient_id = ANY(:p)",
+            "SELECT DISTINCT patient_id FROM treatment_plan WHERE (code = ANY(:c) OR priority = 'cosmetic') "
+            "AND patient_id = ANY(:p)",
             {"c": cosmetic_codes(configs_dir), "p": pids},
         )
     }
