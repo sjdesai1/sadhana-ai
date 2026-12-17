@@ -38,14 +38,17 @@ def test_covered_checkups_are_only_people_who_can_still_use_them(engine, ye) -> 
     cfg = year_end.load_settings(settings.configs_dir)
     assert (c["remaining"] > 0).all()
     assert (c["cleanings_this_year"] < cfg["cleanings_per_year"]).all()
-    assert (c["due_from"] <= date(SIM_TODAY.year, 12, 31)).all()
+    last_day = c["resets_on"].map(lambda r: r - timedelta(days=1))
+    assert (c["due_from"] <= last_day).all()
+    # each patient is on the list only in the months before their own plan year ends
+    assert c["resets_on"].map(lambda r: (r - SIM_TODAY).days - 1 < cfg["window_days"]).all()
     with office_session(engine, OFFICE) as conn:
         nxt = dict(conn.execute(text("SELECT patient_id, next_cleaning FROM patient_status")).tuples().all())
         active = {r[0] for r in conn.execute(text("SELECT patient_id FROM patient_status WHERE status = 'active'"))}
-    for pid in c["patient_id"]:
+    for pid, reset in zip(c["patient_id"], c["resets_on"], strict=True):
         assert pid in active
         booked = nxt.get(pid)
-        assert booked is None or booked <= SIM_TODAY or booked > date(SIM_TODAY.year, 12, 31)
+        assert booked is None or booked <= SIM_TODAY or booked >= reset
 
 
 def test_dentist_notes_list_only_diagnosed_insured_work_on_booked_visits(engine, ye) -> None:
@@ -59,7 +62,7 @@ def test_dentist_notes_list_only_diagnosed_insured_work_on_booked_visits(engine,
     with office_session(engine, OFFICE) as conn:
         status = dict(conn.execute(text("SELECT appt_id, status FROM appointments")).tuples().all())
     assert all(status[a] == "scheduled" for a in n["appt_id"])
-    assert all("resets Dec 31" in x for x in n["note"])
+    assert all("resets after" in x for x in n["note"])
 
 
 def test_cosmetic_is_only_for_patients_who_agreed_to_marketing(engine, ye) -> None:
@@ -76,11 +79,18 @@ def test_cosmetic_is_only_for_patients_who_agreed_to_marketing(engine, ye) -> No
     assert all("out of pocket" in x for x in ye.cosmetic["note"])
 
 
-def test_nothing_outside_october_to_december(engine, office) -> None:
+def test_each_patient_comes_up_before_their_own_reset(engine, office) -> None:
+    """In July only plans ending soon (an October plan year) are on the list, never a calendar-year plan."""
+    cfg = year_end.load_settings(settings.configs_dir)
     with office_session(engine, OFFICE) as conn:
         july = year_end.build(conn, office, date(SIM_TODAY.year, 7, 15), settings.configs_dir)
-    assert not july.active and july.checkups.empty and july.notes.empty
-    assert july.summary()["covered_checkups"] == 0
+        months = dict(conn.execute(
+            text("SELECT patient_id, extract(month FROM resets_on)::int FROM benefits WHERE rank = 'primary' "
+                 "AND resets_on IS NOT NULL")).tuples().all())  # fmt: skip
+    assert set(months.values()) >= {1, 7, 10}  # plans on the calendar year and on July and October plan years
+    c = july.checkups
+    assert len(c) > 0 and all(r.month == 10 for r in c["resets_on"])
+    assert c["resets_on"].map(lambda r: (r - date(SIM_TODAY.year, 7, 15)).days - 1 < cfg["window_days"]).all()
 
 
 def test_saved_lists_match_what_was_built(engine, ye) -> None:
@@ -99,6 +109,11 @@ def test_saved_lists_match_what_was_built(engine, ye) -> None:
 def test_the_benefits_line_goes_on_cleanings_but_never_promises_free() -> None:
     with_note = render("recall", "English", "sms", office="Demo", benefits_expiring=True)
     plain = render("recall", "English", "sms", office="Demo")
-    assert "reset Dec 31" in with_note and "reset Dec 31" not in plain
+    assert "reset after Dec 31" in with_note and "reset after" not in plain  # a calendar-year plan
     assert "free" not in with_note.lower()
     assert "31 de diciembre" in render("recall", "Spanish", "sms", office="Demo", benefits_expiring=True)
+    july = date(SIM_TODAY.year + 1, 7, 1)  # a plan year that starts over July 1: its last day is June 30
+    assert "reset after Jun 30" in render("recall", "English", "sms", office="Demo", benefits_expiring=True,
+                                          benefits_reset=july)  # fmt: skip
+    assert "30 de junio" in render("recall", "Spanish", "sms", office="Demo", benefits_expiring=True,
+                                   benefits_reset=july)  # fmt: skip

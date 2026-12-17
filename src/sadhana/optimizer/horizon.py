@@ -13,7 +13,8 @@
   each item's own margin
 
 So the plan says where the next three months of margin come from (the books, recall, treatment follow-up),
-which weeks will still have empty chairs, and how much insurance resets on Dec 31.
+which weeks will still have empty chairs, and how much insurance resets in the next three months (each patient's own
+plan year).
 """
 
 from __future__ import annotations

@@ -1,7 +1,7 @@
 {
-  "note": "January restart: patients who used up last year's insurance or put off diagnosed work, when new benefits start. Diagnosed, non-cosmetic work only",
-  "list_months": [12, 1, 2],
-  "outreach_months": [1, 2],
+  "note": "New plan year restart: patients who used up last plan year's insurance or put off diagnosed work, when their own new plan year starts (most January 1, some July 1 or October 1). Listed from a month before the reset (for the desk to pre-book) to two months after; texts start on the reset. Diagnosed, non-cosmetic work only",
+  "list_days_before": 31,
+  "list_days_after": 59,
   "maxed_dollars": 100,
   "maxed_share": 0.05,
   "put_off_days": 180

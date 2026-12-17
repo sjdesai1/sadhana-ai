@@ -34,7 +34,7 @@ from typing import Any
 from sqlalchemy import Connection, text
 
 from sadhana.agents import desk
-from sadhana.data.queries import office_fees
+from sadhana.data.queries import CURRENT_PLAN, current_plan, office_fees
 from sadhana.practice import exams, gaps
 
 Row = dict[str, Any]
@@ -102,12 +102,12 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
         r["guarantor_id"]: max(0.0, float(r["balance"] or 0) - float(r["insurance_pending"] or 0))
         for r in _rows(conn, "SELECT guarantor_id, balance, insurance_pending FROM balances")
     }
-    year = day.year
     benefits: dict[str, list[Row]] = {}
     for r in _rows(
         conn,
-        "SELECT patient_id, year, payer, rank, remaining FROM benefits WHERE patient_id = ANY(:p) AND year >= :y",
-        {"p": pids, "y": year - 1},
+        "SELECT patient_id, year, payer, rank, remaining, starts_on, resets_on FROM benefits b "
+        f"WHERE patient_id = ANY(:p) AND {CURRENT_PLAN}",
+        {"p": pids, **current_plan(day)},
     ):
         benefits.setdefault(r["patient_id"], []).append(r)
     open_tx: dict[str, list[str]] = {}
@@ -174,9 +174,10 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
         )  # fmt: skip
         if insured:
             mine = benefits.get(pid, [])
-            this_year = [b for b in mine if b["year"] == year and b["rank"] == "primary"]
+            this_year = [b for b in mine if b["rank"] == "primary"]  # the plan year running that day
+            started = this_year[0]["starts_on"] if this_year and this_year[0]["starts_on"] else date(day.year, 1, 1)
             reason = ""
-            if day.month == 1 and day.day <= cfg["new_year_days"]:
+            if 0 <= (day - started).days < cfg["new_year_days"]:
                 reason = "new plan year"
             elif not this_year:
                 reason = "no benefits on file for this year"

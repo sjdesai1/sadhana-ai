@@ -59,7 +59,7 @@ class Report:
     retention: Row = field(default_factory=dict)  # active patients likely to leave within a year, and their value
     market: list[Row] = field(default_factory=list)  # the office's area from public sources (make market)
     market_insights: list[str] = field(default_factory=list)
-    year_end: Row = field(default_factory=dict)  # Oct-Dec: benefits resetting Dec 31 and what outreach did with them
+    year_end: Row = field(default_factory=dict)  # benefits resetting in the next 3 months, and what outreach did
     providers: list[Row] = field(default_factory=list)  # provider scorecards, last 90 days (for the owner)
     fees: Row = field(default_factory=dict)  # fee schedule check, last 12 months of claims
     uplift: list[Row] = field(default_factory=list)  # who outreach moves: each group's model, and if it is used

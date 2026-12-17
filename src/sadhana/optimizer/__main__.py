@@ -99,7 +99,8 @@ def main() -> None:
             f"to {q['utilization_with_outreach']:.0%}; "
             f"{q['unfilled_hours']:,.0f} hours still open\n"
             f"    emptiest weeks: {empty}\n"
-            f"    insurance resetting Dec 31: ${q['benefits_expiring']:,.0f} across {q['benefits_patients']:,} patients"
+            f"    insurance resetting in the next 3 months: ${q['benefits_expiring']:,.0f} across "
+            f"{q['benefits_patients']:,} patients"
         )
 
 
