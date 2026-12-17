@@ -94,7 +94,9 @@ def test_most_insured_patients_leave_benefits_unused(solo_sim, group_sim) -> Non
     for sim in (solo_sim, group_sim):
         active = {h.patient_id for h in sim.history if h.status == "active"}
         rows = [
-            b for b in sim.money.benefits if b.year == SIM_TODAY.year and b.rank == "primary" and b.patient_id in active
+            b
+            for b in sim.money.benefits
+            if b.starts_on <= SIM_TODAY < b.resets_on and b.rank == "primary" and b.patient_id in active
         ]
         assert rows
         avg = sum(b.remaining for b in rows) / len(rows)

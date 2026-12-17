@@ -94,6 +94,20 @@ def unscheduled_treatment(conn: Connection, fees: dict[str, float], limit: int |
     return out[:limit] if limit else out
 
 
+# A patient's benefits row for the plan year running today. Plans carry their own dates (starts_on, resets_on); a row
+# without them is a calendar-year plan. Use with alias b and the params from current_plan(today).
+CURRENT_PLAN = "((b.starts_on IS NULL AND b.year = :y) OR (b.starts_on <= :d AND :d < b.resets_on))"
+
+
+def current_plan(today: date) -> dict[str, Any]:
+    return {"y": today.year, "d": today}
+
+
+def resets_on(value: date | None, today: date) -> date:
+    """The day the plan year starts over: its own date, or January 1 for a calendar-year plan."""
+    return value or date(today.year + 1, 1, 1)
+
+
 def unused_benefits(conn: Connection, today: date, fees: dict[str, float], limit: int | None = None) -> list[Row]:
     """Active insured patients with this year's benefits left, next to the open treatment those benefits could
     help pay for. Ranked by the smaller of the two: money that expires December 31 if nothing is booked."""
@@ -103,10 +117,10 @@ def unused_benefits(conn: Connection, today: date, fees: dict[str, float], limit
             SELECT b.patient_id, b.payer, b.annual_max, b.used, b.remaining
             FROM benefits b
             JOIN patient_status s USING (patient_id)
-            WHERE b.year = :year AND b.rank = 'primary' AND s.status = 'active' AND b.remaining > 0
-            """
+            WHERE {CURRENT_PLAN} AND b.rank = 'primary' AND s.status = 'active' AND b.remaining > 0
+            """.replace("{CURRENT_PLAN}", CURRENT_PLAN)
         ),
-        {"year": today.year},
+        current_plan(today),
     ).mappings()
     open_value: dict[str, float] = defaultdict(float)
     for r in unscheduled_treatment(conn, fees):

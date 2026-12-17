@@ -63,7 +63,9 @@ def run_office(engine: Engine, office_id: str, today: date) -> list[ModelResult]
     # a model returns None when the office has too little to learn from (few patients opted in to cosmetic info)
     results = [r for r in (train(data, today, ctx) for train in MODELS) if r is not None]
     with office_session(engine, office_id) as conn:
-        year_end = {r["patient_id"]: r["insurance_if_done_this_year"] for r in ctx["benefits"].year_end(conn)}
+        ending = ctx["benefits"].year_end(conn)
+        year_end = {r["patient_id"]: r["insurance_if_done_this_year"] for r in ending}
+        resets = {r["patient_id"]: date.fromisoformat(r["resets_on"]) for r in ending}
         # a model skipped tonight leaves no stale scores behind
         conn.execute(text("DELETE FROM scores WHERE model = 'cosmetic_interest'"))
         for r in results:
@@ -86,7 +88,7 @@ def run_office(engine: Engine, office_id: str, today: date) -> list[ModelResult]
         accept = next(r for r in results if r.model == "treatment_accept").scores
         plan = data["plan"][data["plan"]["status"].isin(features.OPEN_STATUSES)]
         seasons = json.loads((settings.configs_dir / "messaging.json").read_text()).get("cosmetic_seasons")
-        picks = nb.pick(plan, accept, ctx["fees"], consent, year_end, today.month, seasons)
+        picks = nb.pick(plan, accept, ctx["fees"], consent, year_end, today.month, seasons, resets=resets)
         churn = next(r for r in results if r.model == "churn").scores
         value.save(conn, office_id, value.compute(conn, office, churn, today))
         conn.execute(text("DELETE FROM next_best"))

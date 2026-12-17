@@ -3,7 +3,8 @@
 Turns every completed procedure into what an office's billing system would hold:
 - claims: what each payer allows and pays, PPO write-offs, the Medicaid fee schedule, secondary insurance,
   first-pass denials and resubmits, and how long payers take to pay
-- benefits per patient per calendar year: annual max used and remaining, deductible, frequency limits
+- benefits per patient per plan year: annual max used and remaining, deductible, frequency limits. Most employer
+  plans run on the calendar year; some start July 1 or October 1 (PLAN_YEAR_STARTS)
   (two cleanings a year, one crown per tooth in five years), waiting periods for major work, January resets
 - patient portions: paid at the visit or later from a statement, third-party financing or an in-house payment
   plan for big bills, and some that are never paid
@@ -17,6 +18,7 @@ guarantor's hidden traits (price sensitivity, income, financing propensity) and 
 from __future__ import annotations
 
 import csv
+import hashlib
 import random
 from dataclasses import asdict, dataclass
 from datetime import date, timedelta
@@ -84,10 +86,16 @@ class Payment:
     ref: str  # claim or appointment
 
 
+# When an employer plan's year starts: most on January 1, some on July 1 (schools, public employers and others on a
+# July fiscal year) or October 1. An assumption until the office's insurance data gives each plan's own dates.
+# Medicaid and cash run on the calendar year.
+PLAN_YEAR_STARTS = ((1, 0.80), (7, 0.12), (10, 0.08))
+
+
 @dataclass
 class Benefit:
     patient_id: str
-    year: int
+    year: int  # the year the plan year started in
     payer: str
     rank: str
     annual_max: float
@@ -95,6 +103,8 @@ class Benefit:
     remaining: float
     deductible: float
     deductible_met: float
+    starts_on: date
+    resets_on: date
 
 
 @dataclass
@@ -168,6 +178,23 @@ class Biller:
         since = add_months(d, -months)
         return sum(1 for x in past if x > since) < count
 
+    def plan_start_month(self, pid: str, payer_name: str) -> int:
+        """The month this household's plan year starts: fixed per household and payer."""
+        if self.payers[payer_name]["payer_type"] not in ("ppo", "premier"):
+            return 1
+        key = f"{self.coverage.household.get(pid, pid)}|{payer_name}"
+        u = int(hashlib.sha256(key.encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
+        acc = 0.0
+        for month, share in PLAN_YEAR_STARTS:
+            acc += share
+            if u < acc:
+                return month
+        return 1
+
+    def plan_year(self, pid: str, payer_name: str, d: date) -> int:
+        """The plan year a date falls in, named by the year it started."""
+        return d.year if d.month >= self.plan_start_month(pid, payer_name) else d.year - 1
+
     def benefit(self, pid: str, payer_name: str, rank: str, code: str, allowed: float, d: date) -> tuple[float, str]:
         """What this payer pays on this line, applying deductible, coverage and the annual max."""
         payer = self.payers[payer_name]
@@ -178,7 +205,7 @@ class Biller:
         start = self.joined.get(pid, date.min)
         if cls == "major" and waiting and start > self.sim_start and d < add_months(start, waiting):
             return 0.0, "waiting period"
-        key = (pid, d.year, rank, payer_name)
+        key = (pid, self.plan_year(pid, payer_name, d), rank, payer_name)
         base = allowed
         if cls != "preventive":
             ded = float(payer["deductible"]) - self.deductible_met.get(key, 0.0)
@@ -462,7 +489,7 @@ class Biller:
                 if name in self.payers and self.payers[name]["payer_type"] in INSURED:
                     if rank == "secondary" and self.payers[p.payer]["payer_type"] not in INSURED:
                         continue
-                    keys.add((p.patient_id, SIM_TODAY.year, rank, name))
+                    keys.add((p.patient_id, self.plan_year(p.patient_id, name, SIM_TODAY), rank, name))
         rows = []
         for pid, y, rank, name in sorted(keys):
             if pid not in self.sim.current_ids:
@@ -471,7 +498,10 @@ class Biller:
             mx = float(payer["annual_max"])
             used = round(self.used.get((pid, y, rank, name), 0.0), 2)
             met = round(self.deductible_met.get((pid, y, rank, name), 0.0), 2)
-            rows.append(Benefit(pid, y, name, rank, mx, used, round(mx - used, 2), float(payer["deductible"]), met))
+            m = self.plan_start_month(pid, name)
+            start, reset = date(y, m, 1), date(y + 1, m, 1)
+            rows.append(Benefit(pid, y, name, rank, mx, used, round(mx - used, 2), float(payer["deductible"]), met,
+                                start, reset))  # fmt: skip
         return rows
 
     def balances(self) -> list[Balance]:

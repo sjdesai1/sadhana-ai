@@ -7,7 +7,8 @@ For one office, from its synced data plus the payer rules in config:
   patient pays, applied in priority order so the deductible and annual max are used the way a claim would
 - year-end phasing: the plan max resets January 1, so non-urgent work that would run past this year's max can
   wait until January and be covered by next year's max instead
-- the office's year-end list: insured patients whose open treatment would use benefits that expire Dec 31
+- the office's year-end list: insured patients whose open treatment would use benefits that expire within three
+  months, when each patient's own plan year ends
 
 Estimates are what the office would tell a patient before treatment; the claim decides the final amount.
 """
@@ -23,6 +24,7 @@ from typing import Any
 from sqlalchemy import Connection, text
 
 from sadhana.benefits.rules import next_eligible, parse_freq
+from sadhana.data.queries import CURRENT_PLAN, current_plan, resets_on
 from sadhana.economics.engine import allowed_amount
 
 Row = dict[str, Any]
@@ -208,8 +210,8 @@ class BenefitsEngine:
     # data
 
     def _benefit_rows(self, conn: Connection, pid: str | None = None) -> dict[tuple[str, str], Row]:
-        sql = "SELECT * FROM benefits WHERE year = :y" + (" AND patient_id = :p" if pid else "")
-        rows = conn.execute(text(sql), {"y": self.today.year, "p": pid}).mappings()
+        sql = f"SELECT * FROM benefits b WHERE {CURRENT_PLAN}" + (" AND patient_id = :p" if pid else "")
+        rows = conn.execute(text(sql), {**current_plan(self.today), "p": pid}).mappings()
         return {(r["patient_id"], r["rank"]): dict(r) for r in rows}
 
     def _open_items(self, conn: Connection, pid: str | None = None) -> dict[str, list[Row]]:
@@ -271,8 +273,9 @@ class BenefitsEngine:
             result["year_end_options"] = self.phase(p["payer"], items, primary)
         return result
 
-    def year_end(self, conn: Connection, limit: int | None = None) -> list[Row]:
-        """Active insured patients whose open treatment would use benefits that expire Dec 31, most at stake first."""
+    def year_end(self, conn: Connection, limit: int | None = None, window_days: int = 92) -> list[Row]:
+        """Active insured patients whose open treatment would use benefits that expire within `window_days`, when
+        each patient's own plan year ends (most on Dec 31, some on Jun 30 or Sep 30), most at stake first."""
         patients = conn.execute(
             text(
                 "SELECT p.patient_id, p.payer, p.language, p.sms_consent FROM patients p "
@@ -281,11 +284,15 @@ class BenefitsEngine:
         ).mappings()
         rows = self._benefit_rows(conn)
         items = self._open_items(conn)
-        days_left = (date(self.today.year, 12, 31) - self.today).days
         out = []
         for p in patients:
             pid = p["patient_id"]
-            primary = self.plan(p["payer"], rows.get((pid, "primary")))
+            row = rows.get((pid, "primary"))
+            reset = resets_on(row.get("resets_on") if row else None, self.today)
+            days_left = (reset - self.today).days - 1  # the last covered day is the day before the reset
+            if days_left >= window_days:
+                continue
+            primary = self.plan(p["payer"], row)
             if primary is None or pid not in items or primary.remaining <= 0:
                 continue
             ph = self.phase(p["payer"], items[pid], primary)
@@ -305,6 +312,7 @@ class BenefitsEngine:
                     "items_better_in_january": len(ph["move_to_january"]),
                     "patient_saves_by_phasing": ph["patient_saves"],
                     "days_left": days_left,
+                    "resets_on": reset.isoformat(),
                 }
             )
         out.sort(key=lambda r: (-r["insurance_if_done_this_year"], r["patient_id"]))

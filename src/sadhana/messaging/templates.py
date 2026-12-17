@@ -6,6 +6,7 @@ English and Spanish are written; other languages fall back to English until revi
 
 from __future__ import annotations
 
+from datetime import date, timedelta
 from typing import Any
 
 STOP_SMS = {"en": "Reply STOP to opt out.", "es": "Responda ALTO para no recibir más mensajes."}
@@ -44,8 +45,8 @@ TEMPLATES: dict[str, dict[str, str]] = {
         "para cambiarla.",
     },
     "benefits_note": {
-        "en": " Your insurance benefits for this year reset Dec 31.",
-        "es": " Sus beneficios de seguro de este año se reinician el 31 de diciembre.",
+        "en": " Your insurance benefits for this plan year reset after {last_day}.",
+        "es": " Sus beneficios de seguro de este año del plan se reinician después del {last_day}.",
     },
     "family_note": {
         "en": " It's at the same time as, or right next to, the visit already booked that day, so you can come in "
@@ -67,8 +68,8 @@ TEMPLATES: dict[str, dict[str, str]] = {
         "en la misma visita.",
     },
     "new_benefits_note": {
-        "en": " Your insurance benefits for the new year have started.",
-        "es": " Sus beneficios de seguro del nuevo año ya comenzaron.",
+        "en": " Your insurance benefits for the new plan year have started.",
+        "es": " Sus beneficios de seguro del nuevo año del plan ya comenzaron.",
     },
     "refill": {
         "en": "Hi, this is {office}. An opening just came up on {day} at {time}. Reply YES to take it; the first "
@@ -167,12 +168,39 @@ def language_code(language: str | None) -> str:
     return LANGUAGE_CODES.get(language or "", "en")
 
 
+MONTHS_ES = (
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre",
+)
+
+
+def plan_last_day(reset: date | None, code: str) -> str:
+    """The plan's last covered day, the day before it resets, in the patient's language: "Dec 31", "31 de diciembre".
+    A plan with no reset date on file runs on the calendar year."""
+    if reset is None:
+        return "31 de diciembre" if code == "es" else "Dec 31"
+    last = reset - timedelta(days=1)
+    if code == "es":
+        return f"{last.day} de {MONTHS_ES[last.month - 1]}"
+    return last.strftime("%b %-d")
+
+
 def render(key: str, language: str | None, channel: str = "sms", **fields: Any) -> str:
     """The message for one purpose in the patient's language, with the opt-out line for the channel."""
     code = language_code(language)
     body = TEMPLATES[key].get(code, TEMPLATES[key]["en"]).format(**fields)
     if fields.get("benefits_expiring") and key in ("treatment", "slot_offer", "recall"):
-        body += TEMPLATES["benefits_note"][code]
+        body += TEMPLATES["benefits_note"][code].format(last_day=plan_last_day(fields.get("benefits_reset"), code))
     if fields.get("family") and key == "slot_offer":
         body += TEMPLATES["family_note"][code]
     if fields.get("same_day") and key == "slot_offer":
