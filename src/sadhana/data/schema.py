@@ -639,6 +639,7 @@ outreach_results = Table(  # what happened after: booked, or kept the visit; com
     Column("target_id", String(40), primary_key=True),
     Column("patient_id", String(16), index=True),
     Column("success", Boolean),  # booked within the window, or kept the visit for confirmations
+    Column("kept", Boolean),  # for a booking: the patient came (from the sync after the visit date)
     Column("observed_on", Date),
 )
 

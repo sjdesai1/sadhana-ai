@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 import random
 from datetime import date, timedelta
 from pathlib import Path
@@ -31,6 +32,15 @@ Row = dict[str, Any]
 
 VIA = {"desk_call": "desk_call", "flagged": "huddle"}  # how a target without a message reached the patient
 CLINICAL = ("care_due", "re_present")  # flagged on the huddle sheet, not messaged
+OWN_STREAM = ("new_return",)  # added later: its own random stream, so every earlier group's results stay as they were
+AT_VISIT = ("confirm", "care_due")  # the outcome is the visit itself (or the item done at it), as the report has it
+
+
+def kept_chance(t: Row, cfg: Row) -> float:
+    """The chance a booking outreach brought is kept: the patient's own miss rate, with a share of late cancels
+    rebooked within the window."""
+    k = cfg["kept"]
+    return 1 - min(0.9, t["no_show_rate"] + t["late_cancel_rate"] * (1 - k["late_cancel_rebooked"]))
 
 
 def _window(cfg: Row, group: str) -> int:
@@ -94,11 +104,11 @@ def chances(
     if group == "recall":
         base = t["recall_compliance"] * nat["recall_scale"]
         effect = lift["recall"]
-    elif group == "win_back":
+    elif group in ("win_back", "new_return"):
         if t.get("left_on"):
             return 0.0, 0.0  # moved away or switched dentists: no message brings them back
-        base = t["recall_compliance"] * nat["win_back_scale"]
-        effect = lift["win_back"]
+        base = t["recall_compliance"] * nat[f"{group}_scale"]
+        effect = lift[group]
     else:
         base = t["trust_baseline"] * (1 - t["price_sensitivity"] / 2) * nat["treatment_scale"]
         effect = lift["treatment"] * (1.4 - t["price_sensitivity"])
@@ -121,6 +131,8 @@ def respond(
     backups answer those offers the same day."""
     rng = random.Random(f"{seed}|{office['office_id']}|{day}")
     clinical = random.Random(f"{seed}|{office['office_id']}|{day}|clinical")
+    later = random.Random(f"{seed}|{office['office_id']}|{day}|later")  # groups added later (OWN_STREAM)
+    keep = random.Random(f"{seed}|{office['office_id']}|{day}|kept")  # whether a booking was kept
     if agent is None:
         agent = ReplyDesk(conn, office, msg_settings, day)
     agent.new_day(day)
@@ -148,7 +160,7 @@ def respond(
     )
     rows, stops = [], 0
 
-    def pick_if_offered(contact: str) -> None:
+    def pick_if_offered(contact: str, rng: random.Random = rng) -> None:
         state = conn.execute(text("SELECT state FROM conversations WHERE contact_id = :c"), {"c": contact}).scalar()
         if state == "offered" and rng.random() < cfg["pick_option"]:
             res = agent.receive(contact, "sms", rng.choice(["1", "1", "2"]))
@@ -161,17 +173,27 @@ def respond(
             continue
         channel = r["channel"] or VIA.get(r["status"], "")
         base, p = chances(t, r["purpose"], r["lift_group"], channel, cfg, r["segment"] or "", r["code"] or "")
-        # care due and declined work draw from their own stream, so adding them left every outreach result as it was
-        success = (clinical if r["lift_group"] in CLINICAL else rng).random() < p
+        # care due, declined work and groups added later draw from their own streams, so adding them left every
+        # earlier outreach result as it was
+        own = r["lift_group"] in OWN_STREAM
+        g = clinical if r["lift_group"] in CLINICAL else later if own else rng
+        success = g.random() < p
+        # kept: for a booking, whether the patient came (from the next sync in production); a visit's own outcome
+        # already is one
+        kept = success if r["lift_group"] in AT_VISIT else (success and keep.random() < kept_chance(t, cfg))
         rows.append(
             {
                 "office_id": office["office_id"],
                 "target_id": r["target_id"],
                 "patient_id": r["patient_id"],
                 "success": success,
+                "kept": kept,
                 "observed_on": day + timedelta(days=_window(cfg, r["lift_group"])),
             }
         )
+        if own:
+            stops += _answer_later(agent, r, t, truth, cfg, success, recent, later, pick_if_offered)
+            continue
         if r["channel"] not in ("sms", "email"):
             continue
         contact_id = r["contact_id"]
@@ -272,6 +294,36 @@ def respond(
     return {"results": len(rows), "opt_outs": stops, **today}
 
 
+def _answer_later(
+    agent: ReplyDesk, r: Any, t: Row, truth: dict[str, Row], cfg: Row, success: bool, recent: dict[str, int],
+    rng: random.Random, pick_if_offered: Any,
+) -> int:  # fmt: skip
+    """Opt-outs and replies for a group added later, from its own stream (the same rules as the rest). 1 if the
+    message drew an opt-out."""
+    if r["channel"] not in ("sms", "email"):
+        return 0
+    contact_id = r["contact_id"]
+    contact = truth.get(contact_id, t)
+    o = cfg["opt_out"]
+    if r["channel"] == "sms":
+        p_stop = o["sms_base"] * (1 + o["per_recent_message"] * recent.get(contact_id, 0))
+        p_stop *= 1.6 - contact["trust_baseline"]
+    else:
+        p_stop = o["email_base"]
+    if rng.random() < p_stop:
+        agent.receive(contact_id, r["channel"], "STOP" if r["channel"] == "sms" else "unsubscribe")
+        return 1
+    if r["channel"] != "sms" or rng.random() >= contact["text_responsiveness"]:
+        return 0
+    if success:
+        agent.receive(contact_id, "sms", rng.choice(["Yes", "yes", "Sure"]))
+        pick_if_offered(contact_id, rng)
+    elif rng.random() < cfg["reply_when_not_booking"]:
+        body = rng.choice(QUESTIONS) if rng.random() < cfg["question_share"] else "No thanks"
+        agent.receive(contact_id, "sms", body)
+    return 0
+
+
 QUESTIONS = [
     "How much will it cost with my insurance?",
     "Does my insurance cover this?",
@@ -316,8 +368,10 @@ def _call_effect(conn: Connection, appt_id: str, cfg: Row, rng: random.Random) -
         return
     p = cfg["lift"]["confirm_effect"] * cfg["lift"]["channel"]["desk_call"]
     if rng.random() < p:
-        conn.execute(text("UPDATE outreach_results SET success = true WHERE target_id = :t AND NOT success"),
-                     {"t": target})  # fmt: skip
+        conn.execute(
+            text("UPDATE outreach_results SET success = true, kept = true WHERE target_id = :t AND NOT success"),
+            {"t": target},
+        )
 
 
 def sick_calls(
@@ -338,6 +392,35 @@ def sick_calls(
                 out["provider_out"] = out.get("provider_out", 0) + 1
                 out["visits_moved"] = out.get("visits_moved", 0) + r["visits"]
     return out
+
+
+def lift_sd(conn: Connection, truth: dict[str, Row], cfg: Row, group: str, segment: str | None = None) -> float | None:
+    """How far the measured lift for one group strays from the truth by chance alone: from each target's own chance
+    (with the outreach it got, or none for the holdout), not from the run's draws. A holdout that happens to have no
+    successes makes the draws' own spread look far too small; the truth's spread does not move with the draw."""
+    rows = conn.execute(
+        text(
+            "SELECT t.patient_id, t.arm, t.purpose, t.status, m.channel, t.segment, t.code FROM outreach_targets t "
+            "LEFT JOIN messages m ON m.target_id = t.target_id AND m.kind = 'outreach' WHERE t.lift_group = :g "
+            "AND t.arm IN ('outreach', 'holdout') AND (CAST(:s AS text) IS NULL OR t.segment = :s)"
+        ),
+        {"g": group, "s": segment},
+    ).all()
+    n = {"outreach": 0, "holdout": 0}
+    var = {"outreach": 0.0, "holdout": 0.0}
+    base = 0.0
+    for pid, arm, purpose, status, channel, seg, code in rows:
+        if pid not in truth:
+            continue
+        b, p = chances(truth[pid], purpose, group, channel or VIA.get(status, ""), cfg, seg or "", code or "")
+        q = b if arm == "holdout" else p
+        n[arm] += 1
+        var[arm] += q * (1 - q)
+        base += b
+    if not n["outreach"] or not n["holdout"]:
+        return None
+    b = base / (n["outreach"] + n["holdout"])
+    return math.sqrt(var["outreach"] / n["outreach"] ** 2 + var["holdout"] / n["holdout"] ** 2) / (1 - b)
 
 
 def true_lift(conn: Connection, truth: dict[str, Row], cfg: Row, group: str, segment: str | None = None) -> float:

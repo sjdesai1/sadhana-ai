@@ -1,9 +1,10 @@
 """The outreach agent: each send day, decide who hears from the office, about what, and on which channel.
 
 Order of work: confirmations for booked visits at risk of being missed, then the slot plan's offers (first day
-only, while the slots are open), then treatment follow-up by expected value, then (October to December) patients
-who can still use this year's covered cleaning, then overdue cleanings, least likely to come back on their own
-first. Daily limits keep the front desk from being flooded with replies.
+only, while the slots are open), then treatment follow-up by expected value, then patients whose plan year resets
+within three months and can still use a covered cleaning, then overdue cleanings, least likely to come back on their own
+first, then patients gone 18 months or more, then new patients who never came back after their first visit.
+Daily limits keep the front desk from being flooded with replies.
 
 A random holdout group (fixed per patient) gets nothing, so the effect of outreach is measured, not assumed.
 Arms are assigned before consent and caps are checked, and results are compared by arm (intention to treat),
@@ -24,7 +25,7 @@ from sqlalchemy import Connection, insert, text
 
 from sadhana.agents import desk, reply_signal, uplift
 from sadhana.config import settings as app_settings
-from sadhana.data.queries import CURRENT_PLAN, current_plan, office_fees
+from sadhana.data.queries import CURRENT_PLAN, current_plan, not_back, office_fees
 from sadhana.data.schema import messages, outreach_targets
 from sadhana.messaging.policy import Policy
 from sadhana.messaging.templates import language_code, render
@@ -157,6 +158,9 @@ class OutreachAgent:
         # gone 18 months or more, most valuable first (optimizer/win_back.py); archived patients are never listed
         self.win_back = q("SELECT patient_id FROM win_back_list ORDER BY value_if_back DESC, months_gone, patient_id")
         self.win_back_days = json.loads((app_settings.configs_dir / "win_back.json").read_text())["retarget_days"]
+        # new patients who never came back: the first visit 60 to 180 days ago, nothing since, nothing booked
+        nr = json.loads((app_settings.configs_dir / "new_return.json").read_text())
+        self.new_return = not_back(conn, today, nr["after_days"], nr["until_days"]) if nr["enabled"] else []
         self.review_cfg = json.loads((app_settings.configs_dir / "reviews.json").read_text())
         self.first_day = None
         self.uplift = uplift.trusted_scores(conn)
@@ -198,7 +202,7 @@ class OutreachAgent:
                 {"d": day - timedelta(days=180)},  # booked by the agents: coming up, or seen in the last six months
             )
         }
-        return policy, recent | {(p, g) for p in done for g in ("recall", "treatment", "win_back")}
+        return policy, recent | {(p, g) for p in done for g in ("recall", "treatment", "win_back", "new_return")}
 
     def segment(self, patient_id: str, day: date) -> str:
         """New (first visit within a year, or two visits or fewer), lapsed (no visit in 18 months) or established."""
@@ -276,6 +280,21 @@ class OutreachAgent:
                     continue
                 before = len(out)
                 add(r.patient_id, "win_back", "win_back", f"winback-{r.patient_id}")
+                n += len(out) - before
+        if self.new_return and limit.get("new_return", 0):
+            asked = {  # asked once, held out or not
+                p
+                for (p,) in self.conn.execute(text("SELECT patient_id FROM outreach_targets WHERE lift_group = "
+                                                   "'new_return'"))
+            }  # fmt: skip
+            n = 0
+            for pid in self.new_return:
+                if n >= limit["new_return"]:
+                    break
+                if pid in asked:
+                    continue
+                before = len(out)
+                add(pid, "new_return", "new_return", f"newreturn-{pid}")
                 n += len(out) - before
         return out
 

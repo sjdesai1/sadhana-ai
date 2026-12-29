@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import csv
 from collections import defaultdict
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -97,6 +97,31 @@ def unscheduled_treatment(conn: Connection, fees: dict[str, float], limit: int |
 # A patient's benefits row for the plan year running today. Plans carry their own dates (starts_on, resets_on); a row
 # without them is a calendar-year plan. Use with alias b and the params from current_plan(today).
 CURRENT_PLAN = "((b.starts_on IS NULL AND b.year = :y) OR (b.starts_on <= :d AND :d < b.resets_on))"
+
+
+# new patients: each patient's first new-patient visit that was kept (the practice software's new-patient type)
+NEW_PATIENTS = (
+    "SELECT patient_id, min(date) AS first_visit FROM appointments WHERE kind = 'new_patient' "
+    "AND status = 'completed' GROUP BY patient_id"
+)
+
+
+def not_back(conn: Connection, today: date, after_days: int, until_days: int) -> list[str]:
+    """New patients first seen `after_days` to `until_days` ago with no visit kept since and nothing booked, never
+    anyone the office marked as gone; oldest first visit first."""
+    return [
+        p
+        for (p,) in conn.execute(
+            text(
+                f"WITH np AS ({NEW_PATIENTS}) SELECT np.patient_id FROM np JOIN patient_status s USING (patient_id) "
+                "WHERE np.first_visit BETWEEN :a AND :b AND s.status NOT IN ('archived', 'deceased') "
+                "AND NOT EXISTS (SELECT 1 FROM appointments a WHERE a.patient_id = np.patient_id "
+                "AND ((a.status = 'completed' AND a.date > np.first_visit) OR (a.status = 'scheduled' "
+                "AND a.date >= :t))) ORDER BY np.first_visit, np.patient_id"
+            ),
+            {"a": today - timedelta(days=until_days), "b": today - timedelta(days=after_days), "t": today},
+        )
+    ]
 
 
 def current_plan(today: date) -> dict[str, Any]:

@@ -50,6 +50,29 @@ def main() -> None:
                     f"  who outreach moves, {u['lift_group']}: top half {u['top_half_lift']:+.1%}, rest "
                     f"{u['bottom_half_lift']:+.1%}; {'used' if u['trusted'] else 'not used yet'}"
                 )
+        for f in report.funnel:
+            steps = [f"{f['messaged']:,} messaged", f"{f['reply_rate']:.0%} replied"]
+            if f["booked"] is not None:
+                steps.append(f"{f['book_rate']:.0%} booked")
+                if f["kept_share"] is not None:
+                    steps.append(f"{f['kept_share']:.0%} of them came")
+                left = f["holdout_book_rate"]
+                left_text = f"; left alone: {left:.0%} booked" if left is not None else ""
+            else:
+                steps.append(f"{f['kept_share']:.0%} kept the visit")
+                left = f["holdout_kept_rate"]
+                left_text = f"; left alone: {left:.0%} kept" if left is not None else ""
+            print(f"  funnel, {f['label'].lower()}: {', '.join(steps)}{left_text}")
+        if report.new_patients:
+            n = report.new_patients
+            back = f"{n['came_back_rate']:.0%}" if n["came_back_rate"] is not None else "n/a"
+            acc = f"{n['first_exam_acceptance']:.0%}" if n["first_exam_acceptance"] is not None else "n/a"
+            print(
+                f"  new patients: {n['first_visit_kept_rate']:.0%} of {n['first_visits_booked']:,} first visits kept; "
+                f"{back} back for a second visit; {acc} of first-exam work accepted"
+                + (f" (all patients {n['all_acceptance']:.0%})" if n["all_acceptance"] is not None else "")
+                + f"; {n['not_back_yet']:,} seen 2 to 6 months ago not back yet"
+            )
         if report.year_end:
             ye = report.year_end
             print(

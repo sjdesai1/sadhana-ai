@@ -23,6 +23,12 @@ TEMPLATES: dict[str, dict[str, str]] = {
         "es": "Hola, le escribe {office}. Hace tiempo que no nos visita y nos encantaría volver a verle. Responda SÍ "
         "y le buscamos una cita para su limpieza y revisión.",
     },
+    "new_return": {
+        "en": "Hi, this is {office}. Thanks again for choosing us for your first visit. We'd like to see you back: "
+        "reply YES and we'll find a time for your next visit.",
+        "es": "Hola, le escribe {office}. Gracias de nuevo por elegirnos para su primera visita. Nos gustaría verle "
+        "de nuevo: responda SÍ y le buscamos una cita para su próxima visita.",
+    },
     "review": {
         "en": "Thank you for visiting {office}. If you have a minute, a Google review helps others find us: {link}",
         "es": "Gracias por visitar {office}. Si tiene un minuto, una reseña en Google ayuda a otros a encontrarnos: "

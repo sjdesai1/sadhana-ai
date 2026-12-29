@@ -25,6 +25,7 @@ from sqlalchemy import Connection, Engine, text
 from sadhana.agents import lift
 from sadhana.config import settings
 from sadhana.data.db import office_session
+from sadhana.data.queries import NEW_PATIENTS, not_back
 from sadhana.economics import observed
 from sadhana.economics.engine import build, inputs_for
 from sadhana.market.build import insights as market_insights
@@ -63,6 +64,8 @@ class Report:
     providers: list[Row] = field(default_factory=list)  # provider scorecards, last 90 days (for the owner)
     fees: Row = field(default_factory=dict)  # fee schedule check, last 12 months of claims
     uplift: list[Row] = field(default_factory=list)  # who outreach moves: each group's model, and if it is used
+    funnel: list[Row] = field(default_factory=list)  # per outreach type: reached, replied, booked, kept
+    new_patients: Row = field(default_factory=dict)  # first visits kept, back for a second, first-exam acceptance
     notes: list[str] = field(default_factory=list)
 
     @property
@@ -115,6 +118,8 @@ class Report:
             "next_90": self.next_90,
             "retention": self.retention,
             "uplift": self.uplift,
+            "funnel": self.funnel,
+            "new_patients": self.new_patients,
             "market": self.market,
             "market_insights": self.market_insights,
             "year_end": self.year_end,
@@ -200,6 +205,120 @@ def _year_end(conn: Any) -> Row:
             "cosmetic_for_review": int(cosmetic)}  # fmt: skip
 
 
+FUNNEL_LABELS = {
+    "recall": "Cleaning due",
+    "treatment": "Treatment follow-up",
+    "win_back": "Gone 18 months or more",
+    "new_return": "New patients not back yet",
+    "confirm": "Visit confirmations",
+}
+
+
+def _funnel(conn: Connection) -> list[Row]:
+    """Where each kind of outreach gains and loses people: of the patients messaged, how many replied, booked, and
+    came; and how many of the group left alone booked and came anyway. Counts only targets with a result so far;
+    kept counts only bookings whose visit has happened. A reply is any reply from that contact within 7 days of the
+    message. Confirmations have no booking step: kept is whether the visit was kept."""
+    rows = conn.execute(
+        text(
+            "SELECT t.lift_group, t.arm, count(*) AS n, "
+            "count(*) FILTER (WHERE EXISTS (SELECT 1 FROM inbound_messages i WHERE i.contact_id = m.contact_id "
+            "AND i.action = 'reply' AND i.received_on >= m.sent_on AND i.received_on <= m.sent_on + 7)) AS replied, "
+            "count(*) FILTER (WHERE r.success) AS booked, "
+            "count(*) FILTER (WHERE r.success AND r.kept IS NOT NULL) AS known, "
+            "count(*) FILTER (WHERE r.kept) AS kept "
+            "FROM outreach_targets t JOIN outreach_results r USING (target_id) "
+            "LEFT JOIN messages m ON m.target_id = t.target_id AND m.kind = 'outreach' "
+            "WHERE t.lift_group IN ('recall', 'treatment', 'win_back', 'new_return', 'confirm') "
+            "AND ((t.arm = 'outreach' AND t.status = 'messaged') OR t.arm = 'holdout') GROUP BY 1, 2"
+        )
+    ).mappings()
+    by: dict[str, dict[str, Row]] = {}
+    for r in rows:
+        by.setdefault(r["lift_group"], {})[r["arm"]] = dict(r)
+    out = []
+    for group, label in FUNNEL_LABELS.items():
+        o, h = by.get(group, {}).get("outreach"), by.get(group, {}).get("holdout")
+        if not o or not o["n"]:
+            continue
+        n = int(o["n"])
+        visit = group == "confirm"  # the visit is already booked: kept is the visit itself
+        row: Row = {
+            "lift_group": group, "label": label, "messaged": n, "replied": int(o["replied"]),
+            "reply_rate": round(o["replied"] / n, 4),
+            "booked": None if visit else int(o["booked"]),
+            "book_rate": None if visit else round(o["booked"] / n, 4),
+            "kept": int(o["kept"]),
+            # of bookings whose visit has happened, the share kept; a confirmation's kept is per patient
+            "kept_share": (round(o["kept"] / n, 4) if visit
+                           else round(o["kept"] / o["known"], 4) if o["known"] else None),
+            "kept_rate": round(o["kept"] / n, 4),
+            "held_out": int(h["n"]) if h else 0,
+            "holdout_book_rate": round(h["booked"] / h["n"], 4) if h and h["n"] and not visit else None,
+            "holdout_kept_rate": round(h["kept"] / h["n"], 4) if h and h["n"] else None,
+        }  # fmt: skip
+        out.append(row)
+    return out
+
+
+def _new_patients(conn: Connection, today: date, configs_dir: Path) -> Row:
+    """New patients, last 12 months: whether their first visit was kept; of those first seen 6 to 12 months ago,
+    how many came back for a second visit or have one booked; how much of the work found at the first exam was
+    accepted, against every patient's work diagnosed in the same months; and how many seen 60 to 180 days ago have
+    not come back (the list new-patient outreach works from)."""
+    year = today - timedelta(days=365)
+    booked, kept = conn.execute(
+        text(
+            "SELECT count(*), count(*) FILTER (WHERE status = 'completed') FROM (SELECT DISTINCT ON (patient_id) "
+            "patient_id, date, status FROM appointments WHERE kind = 'new_patient' "
+            "AND status IN ('completed', 'no_show', 'late_cancel') ORDER BY patient_id, date, start) f "
+            "WHERE date > :y AND date <= :t"
+        ),
+        {"y": year, "t": today},
+    ).one()
+    if not booked:
+        return {}
+    seen, back = conn.execute(
+        text(
+            f"WITH np AS ({NEW_PATIENTS}) SELECT count(*), count(*) FILTER (WHERE EXISTS (SELECT 1 FROM appointments a "
+            "WHERE a.patient_id = np.patient_id AND ((a.status = 'completed' AND a.date > np.first_visit) "
+            "OR (a.status = 'scheduled' AND a.date >= :t)))) FROM np WHERE np.first_visit > :y "
+            "AND np.first_visit <= :h"
+        ),
+        {"y": year, "h": today - timedelta(days=183), "t": today},
+    ).one()
+    accept = (
+        "count(*) FILTER (WHERE tp.status IN ('accepted', 'scheduled', 'completed')), "
+        "count(*) FILTER (WHERE tp.status <> 'referred')"
+    )
+    new_acc, new_items = conn.execute(
+        text(
+            f"WITH np AS ({NEW_PATIENTS}) SELECT {accept} FROM treatment_plan tp JOIN np USING (patient_id) "
+            "WHERE np.first_visit > :y AND tp.diagnosed_on = np.first_visit "
+            "AND coalesce(tp.priority, '') <> 'cosmetic'"
+        ),
+        {"y": year},
+    ).one()
+    all_acc, all_items = conn.execute(
+        text(
+            f"SELECT {accept} FROM treatment_plan tp WHERE tp.diagnosed_on > :y "
+            "AND coalesce(tp.priority, '') <> 'cosmetic'"
+        ),
+        {"y": year},
+    ).one()
+    nr = json.loads((configs_dir / "new_return.json").read_text())
+    return {
+        "first_visits_booked": int(booked), "first_visits_kept": int(kept),
+        "first_visit_kept_rate": round(kept / booked, 4),
+        "seen_6_to_12_months_ago": int(seen), "came_back": int(back),
+        "came_back_rate": round(back / seen, 4) if seen else None,
+        "first_exam_items": int(new_items), "first_exam_accepted": int(new_acc),
+        "first_exam_acceptance": round(new_acc / new_items, 4) if new_items else None,
+        "all_acceptance": round(all_acc / all_items, 4) if all_items else None,
+        "not_back_yet": len(not_back(conn, today, nr["after_days"], nr["until_days"])),
+    }  # fmt: skip
+
+
 def build_report(engine: Engine, office_id: str, today: date, pool: list[str] | None = None) -> Report:
     """`pool`: the offices whose lifts combine with this one's (default: the office's `lift_pool`)."""
     cfg = load_settings(settings.configs_dir)
@@ -235,7 +354,8 @@ def build_report(engine: Engine, office_id: str, today: date, pool: list[str] | 
         for group, label in (("recall", "Recall outreach"), ("treatment", "Treatment follow-up"),
                              ("confirm", "Confirmations of at-risk visits"),
                              ("care_due", "Care due, flagged on the huddle sheet"),
-                             ("re_present", "Declined treatment presented again")):  # fmt: skip
+                             ("re_present", "Declined treatment presented again"),
+                             ("new_return", "New patients back for a second visit")):  # fmt: skip
             if group not in lifts:
                 continue
             own, est = lifts[group]
@@ -329,6 +449,8 @@ def build_report(engine: Engine, office_id: str, today: date, pool: list[str] | 
                            "held_out": q("SELECT count(*) FROM outreach_targets WHERE arm = 'holdout'")}  # fmt: skip
         m = cfg["minutes_saved"]
         minutes = handled * m["reply_handled"] + sent * m["message_sent"] + confirmed * m["confirmation"]
+        report.funnel = _funnel(conn)
+        report.new_patients = _new_patients(conn, today, settings.configs_dir)
         report.desk = {
             "replies_handled": handled,
             "hours_saved": round(minutes / 60, 1),

@@ -68,7 +68,8 @@ INFO_ROWS = [
     "payers_flagged", "missed_visit_rate", "plan_offers", "plan_expected_value", "overbook_slots", "messages",
     "opt_outs", "booked_by_text", "refilled", "recall_lift_true", "recall_lift_measured", "treatment_lift_true",
     "treatment_lift_measured", "win_back_lift_true", "win_back_lift_measured", "care_due_lift_true",
-    "care_due_lift_measured", "re_present_lift_true", "re_present_lift_measured", "win_back_list",
+    "care_due_lift_measured", "re_present_lift_true", "re_present_lift_measured", "new_return_lift_true",
+    "new_return_lift_measured", "win_back_list",
     "win_back_messaged_archived", "recovered_at_least", "recovered_likely", "recovered_true",
     "recovered_at_least_pooled", "recovered_likely_pooled", "utilization_90d",
     "utilization_90d_with_outreach", "outreach_value_90d",
@@ -290,13 +291,15 @@ def _outreach_metrics(engine: Engine, label: str, sim_dir: Path, days: int, m: R
     cfg = responses.load_settings(settings.configs_dir)
     est = {e["lift_group"]: e for e in r.estimates if not e["segment"]}
     with office_session(engine, label) as conn:
-        for group in ("recall", "treatment", "win_back", "care_due", "re_present"):
+        for group in ("recall", "treatment", "win_back", "care_due", "re_present", "new_return"):
             if group in est:
                 true = responses.true_lift(conn, truth, cfg, group)
                 info[f"{group}_lift_true"] = round(true, 4)
                 info[f"{group}_lift_measured"] = est[group]["lift"]
                 info[f"{group}_lift_interval"] = [est[group]["ci_low"], est[group]["ci_high"]]
-                se = (est[group]["ci_high"] - est[group]["ci_low"]) / (2 * 1.96)
+                # the spread the truth implies, not the draws': a holdout with no successes by chance makes the
+                # draws' own interval far too narrow (docs/38_m35_new_patients_and_funnel.md)
+                se = responses.lift_sd(conn, truth, cfg, group)
                 info[f"{group}_lift_covered"] = bool(est[group]["ci_low"] <= true <= est[group]["ci_high"])
                 # graded only on a holdout big enough to measure: with a handful held back (care due at a small
                 # office: 4 in a month) a rate of 0 or 1 is likely and the interval means little
@@ -325,7 +328,7 @@ def _outreach_metrics(engine: Engine, label: str, sim_dir: Path, days: int, m: R
             if not e["segment"] or e["lift_group"] == "confirm" or e["n_holdout"] < 30:
                 continue
             true = responses.true_lift(conn, truth, cfg, e["lift_group"], e["segment"])
-            se = (e["ci_high"] - e["ci_low"]) / (2 * 1.96)
+            se = responses.lift_sd(conn, truth, cfg, e["lift_group"], e["segment"])
             segs[f"{e['lift_group']}_{e['segment']}"] = {"true": round(true, 4), "measured": e["lift"]}
             if se:
                 worst = max(worst, abs(e["lift"] - true) / se)
@@ -635,6 +638,7 @@ def render(results: list[Row]) -> str:
             "win_back_lift_covered",
             "care_due_lift_covered",
             "re_present_lift_covered",
+            "new_return_lift_covered",
         )
         if k in r["info"]
     ]

@@ -25,7 +25,7 @@
   ],
   "cosmetic_note": "The cosmetic interest model is used only where its out-of-fold AUC is 0.6 or more. Below that it is graded on staying out of the product (no scores stored), not on its AUC. Added after the hidden Bronx office failed the AUC check; the bar was not lowered (decision 0008)",
   "missed_visit_note": "Floor lowered from 0.58 to 0.55 when the simulator moved to realistic no-show rates (about 5%): the best any model can do then is about 0.60-0.65, so the gap to the best possible (0.08 or less) is the main check (docs/13_m10_segments.md)",
-  "checks_note": "A 95% interval misses the truth about 1 time in 20 by design, so each run is held to 3 standard errors and the share of intervals that cover the truth is reported across the scorecard",
+  "checks_note": "A 95% interval misses the truth about 1 time in 20 by design, so each run is held to 3 standard errors and the share of intervals that cover the truth is reported across the scorecard. The standard error for grading comes from the true chances, not the run's own interval, which a holdout with no successes by chance makes far too narrow (docs/38_m35_new_patients_and_funnel.md)",
   "checks": {
     "models.missed_visit.auc": [">=", 0.55],
     "models.missed_visit.gap_to_best": ["<=", 0.08],
@@ -56,6 +56,7 @@
     "outreach.treatment_lift_error_in_se": ["<=", 3],
     "outreach.win_back_lift_error_in_se": ["<=", 3],
     "outreach.care_due_lift_error_in_se": ["<=", 3],
+    "outreach.new_return_lift_error_in_se": ["<=", 3],
     "outreach.win_back_to_archived": ["==", 0],
     "report.pooled_at_least_vs_true": ["<=", 1.1],
     "reviews.reachable_asked_share": [">=", 0.9],
