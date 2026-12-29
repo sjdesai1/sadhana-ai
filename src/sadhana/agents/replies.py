@@ -352,7 +352,7 @@ class ReplyDesk:
             return self._offer_times(contact, patient, visit, "", "reschedule_times")
         if (
             what == "accept"
-            and purpose in ("refill", "slot_offer", "recall", "treatment", "win_back", "new_return")
+            and purpose in ("refill", "slot_offer", "recall", "treatment", "win_back", "new_return", "lab_ready")
             and self._booked_today(patient)
         ):
             self.conn.execute(text("UPDATE refill_offers SET status = 'expired' WHERE patient_id = :p "
@@ -405,8 +405,8 @@ class ReplyDesk:
                     return key, fields
             visit = self.sched.visit(patient, last["code"] or "")
             return self._offer_times(contact, patient, visit, (row or {}).get("plan_id") or "", "taken")
-        if what == "accept" and purpose in ("recall", "treatment", "win_back", "new_return"):
-            plan_id = last["target_ref"] if purpose == "treatment" else ""
+        if what == "accept" and purpose in ("recall", "treatment", "win_back", "new_return", "lab_ready"):
+            plan_id = last["target_ref"] if purpose in ("treatment", "lab_ready") else ""
             return self._offer_times(contact, patient, self.sched.visit(patient, last["code"] or ""), plan_id,
                                      "offer_times")  # fmt: skip
         desk.add(self.conn, oid, self.s, "needs_reply", patient, f"Patient wrote: {body[:160]}", self.day, contact)

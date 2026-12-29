@@ -78,8 +78,8 @@ def main() -> None:
         if ye.get("active"):
             print(
                 f"  year-end: {ye['covered_checkups']:,} patients can still use a covered cleaning and exam "
-                f"(about ${ye['checkup_visit_value']:,.0f} of visits; ${ye['checkup_benefits_left']:,.0f} unused on "
-                f"their plans in total); {ye['notes']} notes for the dentist on "
+                f"(about ${ye['checkup_visit_value']:,.0f} of visits; ${ye['checkup_benefits_left']:,.0f} unused "
+                f"(estimated) on their plans in total); {ye['notes']} notes for the dentist on "
                 f"booked visits (${ye['notes_open_value']:,.0f} of diagnosed work not booked); "
                 f"{ye['cosmetic_for_review']} cosmetic items for the dentist to review"
             )
@@ -99,7 +99,7 @@ def main() -> None:
             f"to {q['utilization_with_outreach']:.0%}; "
             f"{q['unfilled_hours']:,.0f} hours still open\n"
             f"    emptiest weeks: {empty}\n"
-            f"    insurance resetting in the next 3 months: ${q['benefits_expiring']:,.0f} across "
+            f"    insurance resetting in the next 3 months (estimated): ${q['benefits_expiring']:,.0f} across "
             f"{q['benefits_patients']:,} patients"
         )
 

@@ -136,6 +136,12 @@ def render(report: Report) -> str:
                 + (f", against {_pct(np_['all_acceptance'])} for all patients" if np_["all_acceptance"] is not None
                    else "") + "."
             )  # fmt: skip
+        if np_.get("referred_share") is not None:
+            new_items.append(
+                f"{_pct(np_['referred_share'])} of {np_['new_last_year']:,} new patients in the last year were "
+                f"referred by a patient. {np_['referral_asks']:,} thank-you and referral texts went to established "
+                "patients who agreed to hear from the office, with no incentive."
+            )
         new_items.append(f"{np_['not_back_yet']:,} new patients seen 2 to 6 months ago have not come back and have "
                          "nothing booked: outreach asks each of them once to book their next visit.")  # fmt: skip
     new_patients = (
@@ -173,7 +179,8 @@ def render(report: Report) -> str:
     year_end = (
         "<h2>Insurance resetting in the next three months</h2><ul>"
         f"<li>{ye['covered_checkups']:,} patients can still use this plan year's covered cleaning and exam, about "
-        f"{_money(ye['visit_value'])} of visits ({_money(ye['benefits_left'])} unused on their plans in total). "
+        f"{_money(ye['visit_value'])} of visits ({_money(ye['benefits_left'])} unused on their plans in total, "
+        "estimated). "
         f"Outreach reached {ye['contacted']:,} of them first among cleanings due; {ye['booked']:,} booked.</li>"
         f"<li>{ye['notes']:,} booked visits have a note for the dentist: benefits left and diagnosed work not yet "
         f"booked ({_money(ye['notes_open_value'])}).</li>"
@@ -299,7 +306,8 @@ done, {d["escalated"]:,} escalated, {d["still_open"]:,} still open</li>
 <li>{o["held_out"]:,} patients left alone on purpose, to measure what outreach changes</li></ul>
 
 <h2>Insurance</h2>
-<ul>{payers}<li>{_money(ins["benefits_resetting_dec_31"])} of insurance resets in the next three months for
+<ul>{payers}<li>{_money(ins["benefits_resetting_dec_31"])} of insurance (estimated) resets in the next three
+months for
 {ins["patients_with_benefits_left"]:,} patients with diagnosed work still open</li></ul>
 
 <h2>The next 90 days</h2>

@@ -22,8 +22,12 @@
     "treatment": 40,
     "recall": 60,
     "win_back": 30,
-    "new_return": 20
+    "new_return": 20,
+    "lab_ready": 20,
+    "balance": 30
   },
+  "duplicate_days": 7,
+  "duplicate_note": "The same words never go to the same contact twice within this many days: a second identical text (two children's reminders to one parent) is held as blocked",
   "holdout_share": 0.2,
   "min_holdout_for_estimate": 100,
   "email_after_sms_stop": {
@@ -42,6 +46,9 @@
     "rebook",
     "win_back",
     "new_return",
+    "lab_ready",
+    "balance",
+    "referral",
     "review"
   ],
   "cosmetic_seasons": {
@@ -65,7 +72,9 @@
     "recall": "recall",
     "treatment": "treatment",
     "win_back": "win_back",
-    "new_return": "new_return"
+    "new_return": "new_return",
+    "lab_ready": "lab_ready",
+    "balance": "balance"
   },
   "escalation": {
     "levels": [

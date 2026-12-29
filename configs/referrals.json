@@ -1,0 +1,8 @@
+{
+  "note": "Referral asks: after a completed visit, established patients (at least min_visits kept) are thanked and asked to mention the office to anyone looking for a dentist. No incentive is ever offered (inducements raise fee-splitting and Medicaid anti-kickback questions), nobody is phoned, and never in the same 90 days as a review request to that contact. Who referred each new patient is recorded in the practice software and read by the sync",
+  "enabled": true,
+  "min_visits": 3,
+  "within_days": 7,
+  "once_per_days": 365,
+  "apart_from_review_days": 90
+}

@@ -310,6 +310,23 @@ def accepted_not_booked(conn: Connection, fees: dict[str, float], oe: date, days
     return len(codes), round(sum(fees.get(c, 0.0) for c in codes), 2)
 
 
+def lab_waiting(conn: Connection, fees: dict[str, float], oe: date) -> tuple[int, float]:
+    """Lab work back from the lab and not placed, with no visit booked to place it: the office usually cannot bill
+    for it until it is in the patient's mouth."""
+    codes = [
+        c
+        for (c,) in conn.execute(
+            text(
+                "SELECT l.code FROM lab_cases l JOIN treatment_plan t ON t.plan_id = l.plan_id "
+                "JOIN patient_status s ON s.patient_id = l.patient_id WHERE l.received_on <= :e "
+                "AND l.seated_on IS NULL AND t.status = 'accepted' AND s.status NOT IN ('archived', 'deceased')"
+            ),
+            {"e": oe},
+        )
+    ]
+    return len(codes), round(sum(fees.get(c, 0.0) for c in codes), 2)
+
+
 def actions(d: Row, cfg: Row) -> list[str]:
     """Things to act on, most pressing first, each only where the numbers call for it."""
     out: list[str] = []
@@ -324,6 +341,10 @@ def actions(d: Row, cfg: Row) -> list[str]:
     if w and w["prebook_rate"] is not None and w["prebook_rate"] < cfg["prebook_target"]:
         out.append(f"{w['prebook_rate']:.0%} of cleaning patients left with their next visit booked, against a target "
                    f"of {cfg['prebook_target']:.0%}: book it at checkout.")  # fmt: skip
+    lab_n, lab_value = d.get("lab_waiting", (0, 0.0))
+    if lab_n:
+        out.append(f"{lab_n} lab case{'s' if lab_n > 1 else ''} back from the lab with no visit booked to place "
+                   f"{'them' if lab_n > 1 else 'it'} (${lab_value:,.0f}, not billable until placed).")  # fmt: skip
     n, value = d["accepted_not_booked"]
     if value >= cfg["accepted_min_value"]:
         out.append(f"${value:,.0f} of treatment accepted in the last year has no visit booked ({n} items).")
@@ -354,6 +375,7 @@ def build(conn: Connection, office: Row, end: date, configs_dir: Path) -> Row:
     d["next_week"] = next_week(conn, office, fees, end + timedelta(days=1))
     oe = d["office"]["end"] if d["office"] else end
     d["accepted_not_booked"] = accepted_not_booked(conn, fees, oe, cfg["accepted_days"])
+    d["lab_waiting"] = lab_waiting(conn, fees, oe)
     d["actions"] = actions(d, cfg)
     return d
 

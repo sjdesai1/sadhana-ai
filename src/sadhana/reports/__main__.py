@@ -42,7 +42,7 @@ def main() -> None:
               f"the ${report.fee:,.0f} fee); most likely ${report.recovered_total:,.0f} (range ${low:,.0f} to "
               f"${high:,.0f}); margin ${report.margin_total:,.0f}")  # fmt: skip
         for r in report.recovered:
-            unit = "items done" if r.get("lift_group") == "care_due" else "visits"  # care due is done at the visit
+            unit = {"care_due": "items done", "balance": "balances paid"}.get(r.get("lift_group") or "", "visits")
             print(f"  {r['source']}: {r['extra_bookings']:,.0f} extra {unit}, ${r['collected']:,.0f}")
         for u in report.uplift:
             if u["top_half_lift"] is not None:
@@ -73,6 +73,9 @@ def main() -> None:
                 + (f" (all patients {n['all_acceptance']:.0%})" if n["all_acceptance"] is not None else "")
                 + f"; {n['not_back_yet']:,} seen 2 to 6 months ago not back yet"
             )
+            if n["referred_share"] is not None:
+                print(f"  referrals: {n['referred_share']:.0%} of {n['new_last_year']:,} new patients in the last year "
+                      f"were referred by a patient; {n['referral_asks']:,} referral asks sent")  # fmt: skip
         if report.year_end:
             ye = report.year_end
             print(

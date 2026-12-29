@@ -9,7 +9,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from sadhana.simulator import charts, events, history, money
+from sadhana.simulator import charts, events, history, money, records
 from sadhana.simulator.population import SIM_TODAY, Patient, Truth, generate
 from sadhana.simulator.population import write as write_population
 from sadhana.simulator.schedule import Appointment, AppointmentTruth, Procedure
@@ -35,6 +35,8 @@ class Sim:
     coverage: events.Coverage | None = None
     life_events: list[events.LifeEvent] | None = None
     money: money.Money | None = None
+    lab_cases: list[records.LabCase] | None = None
+    referrals: list[records.Referral] | None = None
 
 
 def load_office(office_id: str, configs_dir: Path) -> dict[str, Any]:
@@ -105,6 +107,10 @@ def simulate(
     )
     sim.coverage, sim.life_events = coverage, life
     sim.money = money.run(sim, configs_dir, seed=seed)
+    # lab cases and how patients found the office: after everything else, on their own streams
+    # (docs/39_m36_labs_balances_referrals.md)
+    sim.lab_cases = records.lab_cases(plan, configs_dir, seed)
+    sim.referrals = records.referrals(everyone, {h.patient_id: h.first_visit for h in hist}, configs_dir, seed)
     return sim
 
 
@@ -116,4 +122,5 @@ def write(sim: Sim, out_dir: Path) -> Path:
         money.write(sim.money, out_dir)
     if sim.life_events is not None:
         events.write(sim.life_events, out_dir)
+    records.write(sim.lab_cases or [], sim.referrals or [], out_dir)
     return out_dir

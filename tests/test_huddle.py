@@ -27,6 +27,7 @@ KINDS = {
     "late",
     "care_due",
     "re_present",
+    "lab_ready",
 }
 
 

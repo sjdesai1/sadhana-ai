@@ -71,7 +71,7 @@ def pick(
         if r["benefits_this_year"] > 0:
             reset = (resets or {}).get(r["patient_id"])
             last = (reset - timedelta(days=1)).strftime("%b %-d") if reset else "Dec 31"
-            parts.append(f"${r['benefits_this_year']:,.0f} of insurance expires {last}")
+            parts.append(f"about ${r['benefits_this_year']:,.0f} of insurance (estimated) expires {last}")
         return "; ".join(parts) or "diagnosed, not booked"
 
     best["reason"] = best.apply(reason, axis=1)
