@@ -135,10 +135,23 @@ flagged against not flagged):
    scope of practice is checked
 4. Patient outreach. Part 1 done (docs/37_m34_plan_years.md): benefits reminders all year, each patient before their
    own plan year resets (simulated plan years now, from the office's insurance data at the pilot, from the payer
-   with v2's eligibility check). Part 2: referral asks, new patients who never came back, balance reminders
-5. Owner report: payer mix review, work referred out, when to add hygiene hours, schedule template advice
+   with v2's eligibility check). Part 2a done (docs/38_m35_new_patients_and_funnel.md): new patients who never came
+   back, the outreach funnel on the report (messaged, replied, booked, came), new-patient numbers (first visits
+   kept, back for a second visit, first-exam acceptance). Part 2b: referral asks, balance reminders, lab cases
+   back with no visit booked to place them (crowns, bridges, night guards, retainers, aligners, dentures: a text
+   to book, a huddle and digest line), and a check that the same message never goes to the same person twice,
+   and referral asks that record who referred each new patient
+5. Owner report: payer mix review, work referred out, when to add hygiene hours, schedule template advice,
+   new patients by source (ads, promotions, referrals, insurance directory, walk-ins: how many, how many came
+   back, first-year spend; from the practice software's referral source, simulated until the pilot)
 
 Pilot readiness, items found so far:
+- Benefits left are an estimate until v2: the plan's max less this office's own claims this plan year (misses
+  care elsewhere and plan changes). Never in a patient text; labeled "estimated" for the office. v2 eligibility
+  check: 270/271 through a vendor API (Stedi, Vyne/Onederful, or Zuub for fuller answers), run before visits and
+  monthly for patients near their reset; needs a BAA, the office's NPI and tax ID, and a vendor picked by coverage
+  of the office's top payers (NY Medicaid has its own system). Use the office's existing checks if it pays for
+  them. The estimate stays where a payer leaves out the remaining max
 - The report's running total since the office started, its "at least" narrowing month by month (pooling cannot
   help the first office while it is the only one)
 - Real holdout results come in over 90 days: count a month's targets once their 90 days have passed, and label the

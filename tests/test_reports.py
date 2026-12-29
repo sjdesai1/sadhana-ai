@@ -153,3 +153,33 @@ def test_report_shows_the_market_when_it_has_been_built(engine, report) -> None:
     finally:
         with office_session(engine, OFFICE) as conn:
             conn.execute(text("DELETE FROM market_facts"))
+
+
+def test_funnel_goes_from_message_to_visit(report) -> None:
+    funnel = {f["lift_group"]: f for f in report.funnel}
+    assert {"recall", "treatment", "confirm"} <= set(funnel)
+    for g, f in funnel.items():
+        assert 0 <= f["replied"] <= f["messaged"], g
+        assert f["held_out"] > 0 or g not in ("recall", "treatment", "confirm"), g
+        if g == "confirm":  # the visit is already booked: no booking step
+            assert f["booked"] is None and f["holdout_book_rate"] is None
+            assert 0 < f["kept_share"] <= 1
+        else:
+            assert 0 <= f["kept"] <= f["booked"] <= f["messaged"], g
+            assert f["kept_share"] is None or 0 <= f["kept_share"] <= 1
+    assert funnel["recall"]["kept_share"] < 1  # some booked patients miss, as in any office
+    page = render(report)
+    assert "From message to visit" in page
+
+
+def test_new_patient_numbers(engine, report) -> None:
+    from sadhana.data.queries import not_back
+
+    n = report.new_patients
+    assert n and n["first_visits_booked"] > 0
+    assert 0 < n["first_visit_kept_rate"] <= 1
+    assert n["came_back_rate"] is None or 0 <= n["came_back_rate"] <= 1
+    assert n["first_exam_acceptance"] is None or 0 <= n["first_exam_acceptance"] <= 1
+    with office_session(engine, OFFICE) as conn:
+        assert n["not_back_yet"] == len(not_back(conn, SIM_TODAY, 60, 180))
+    assert "New patients" in render(report)

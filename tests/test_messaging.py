@@ -76,7 +76,7 @@ def test_caps_send_days_and_guardians() -> None:
 
 
 def test_wording_is_care_follow_up_with_opt_out_and_no_clinical_detail() -> None:
-    for key in ("recall", "slot_offer", "treatment", "confirm"):
+    for key in ("recall", "slot_offer", "treatment", "confirm", "win_back", "new_return"):
         for lang in ("English", "Spanish", "Korean"):
             body = render(key, lang, "sms", office="Demo Office", day="Monday", time="9:00 AM", benefits_expiring=True)
             assert "STOP" in body or "ALTO" in body
@@ -90,3 +90,10 @@ def test_wording_is_care_follow_up_with_opt_out_and_no_clinical_detail() -> None
     assert render("recall", "Spanish", office="X").startswith("Hola")
     assert render("recall", "Korean", office="X").startswith("Hi")  # falls back to English until reviewed
     assert set(TEMPLATES["recall"]) == {"en", "es"}
+
+
+def test_new_patient_follow_up_reads_as_a_thank_you_and_an_ask() -> None:
+    body = render("new_return", "English", "sms", office="Demo Office")
+    assert body.startswith("Hi, this is Demo Office. Thanks again for choosing us for your first visit.")
+    assert "reply YES" in body and body.endswith("Reply STOP to opt out.")
+    assert render("new_return", "Spanish", "sms", office="X").startswith("Hola")

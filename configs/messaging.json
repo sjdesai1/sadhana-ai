@@ -21,7 +21,8 @@
   "daily_limit": {
     "treatment": 40,
     "recall": 60,
-    "win_back": 30
+    "win_back": 30,
+    "new_return": 20
   },
   "holdout_share": 0.2,
   "min_holdout_for_estimate": 100,
@@ -40,6 +41,7 @@
     "recall",
     "rebook",
     "win_back",
+    "new_return",
     "review"
   ],
   "cosmetic_seasons": {
@@ -62,7 +64,8 @@
     "confirm": "confirm",
     "recall": "recall",
     "treatment": "treatment",
-    "win_back": "win_back"
+    "win_back": "win_back",
+    "new_return": "new_return"
   },
   "escalation": {
     "levels": [

@@ -4,11 +4,17 @@
   "window_days": 90,
   "window_note": "Each target is followed for 90 days: a booking outreach only moved earlier (one the patient would have made within 90 days anyway) is part of the natural chance, so only bookings that would not have happened count as moved",
   "confirm_window_days": 14,
+  "kept": {
+    "late_cancel_rebooked": 0.5,
+    "note": "Hidden: whether a visit booked after outreach is kept: the patient's own no-show and late-cancel rates, with half of late cancels rebooked and kept within the window. In production this comes from the next sync"
+  },
   "review_reply": 0.03,
   "review_reply_note": "Share of patients who text back after a review request (a thank-you); the rest either review on Google or do nothing, which the simulator does not model",
   "natural": {
     "recall_scale": 0.6,
     "win_back_scale": 0.08,
+    "new_return_scale": 0.35,
+    "new_return_note": "New patients with one visit 60 to 180 days ago and nothing booked: some come back on their own within 90 days (a little over half a recall patient's chance, before those who really left, who never do)",
     "win_back_note": "Patients gone 18 months or more rarely come back on their own within 90 days; those who really left (moved, switched dentists) never do",
     "treatment_scale": 0.5,
     "note": "chance of booking within the 90 days with no outreach: recall_compliance x scale (about 40% of overdue patients), or trust x (1 - price_sensitivity / 2) x scale (about 16% of open treatment); assumptions until the pilot's holdout groups measure them (scales were 0.3, 0.06 and 0.25 for a 14-day window)"
@@ -17,6 +23,8 @@
     "recall": 0.15,
     "treatment": 0.07,
     "win_back": 0.15,
+    "new_return": 0.12,
+    "new_return_note": "Before the new-segment factor (1.0) and the left-for-good share: a follow-up after the first visit moves about as much as a recall reminder, a little less since the habit is not formed yet",
     "win_back_note": "Before the lapsed-segment factor (0.5) and the left-for-good share: reactivation campaigns bring back a few percent of a lapsed list (docs/31_m28_win_back.md)",
     "slot_offer_factor": 1.3,
     "segment_factor": {

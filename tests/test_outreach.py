@@ -214,3 +214,64 @@ def test_uplift_model_is_graded_and_only_used_when_it_beats_the_simple_rule(engi
     if "recall" in trusted:  # next month's outreach contacts the patients it moves most first
         order = agent.recall["patient_id"].map(trusted["recall"]).dropna().to_numpy()
         assert (np.diff(order) <= 0).all()
+
+
+def test_new_patients_who_never_came_back_are_asked_once(engine, pilot) -> None:
+    """New patients seen 60 to 180 days ago with nothing since are asked once to book their next visit, with their
+    own holdout; never anyone the office archived, and the text is the plain follow-up."""
+    from sadhana.messaging.templates import TEMPLATES
+
+    with office_session(engine, OFFICE) as conn:
+        rows = conn.execute(
+            text(
+                "SELECT t.patient_id, t.arm, t.targeted_on, s.status, m.body FROM outreach_targets t "
+                "JOIN patient_status s USING (patient_id) LEFT JOIN messages m USING (target_id) "
+                "WHERE t.lift_group = 'new_return'"
+            )
+        ).all()
+        first = dict(
+            conn.execute(
+                text(
+                    "SELECT patient_id, min(date) FROM appointments WHERE kind = 'new_patient' "
+                    "AND status = 'completed' GROUP BY 1"
+                )
+            ).all()
+        )
+    assert rows, "the group office has new patients who have not come back"
+    pids = [r[0] for r in rows]
+    assert len(pids) == len(set(pids))  # asked once, held out or not
+    assert {r[1] for r in rows} == {"outreach", "holdout"}
+    assert all(r[3] not in ("archived", "deceased") for r in rows)
+    for pid, *_ in rows:  # a kept new-patient visit 60 to 180 days before the list was made
+        assert pid in first and 60 <= (SIM_TODAY - first[pid]).days <= 180, pid
+    opening = TEMPLATES["new_return"]["en"].split("{office}")[1][:40]
+    spanish = TEMPLATES["new_return"]["es"].split("{office}")[1][:40]
+    bodies = [r[4] for r in rows if r[4]]
+    assert bodies and all(opening in b or spanish in b for b in bodies)
+    assert all(r[4] is None for r in rows if r[1] == "holdout")
+
+
+def test_kept_is_recorded_for_every_result_and_never_without_a_booking(engine, pilot) -> None:
+    with office_session(engine, OFFICE) as conn:
+        bad, missing, booked, kept = conn.execute(
+            text(
+                "SELECT count(*) FILTER (WHERE r.kept AND NOT r.success), count(*) FILTER (WHERE r.kept IS NULL), "
+                "count(*) FILTER (WHERE r.success AND t.lift_group = 'recall'), "
+                "count(*) FILTER (WHERE r.kept AND t.lift_group = 'recall') "
+                "FROM outreach_results r JOIN outreach_targets t USING (target_id)"
+            )
+        ).one()
+    assert bad == 0 and missing == 0
+    assert 0.6 < kept / booked < 1.0  # some bookings are missed, as in any office
+
+
+def test_new_patient_chances_and_kept_chance() -> None:
+    cfg = responses.load_settings(settings.configs_dir)
+    t = {"recall_compliance": 0.6, "text_responsiveness": 0.5, "trust_baseline": 0.5, "no_show_rate": 0.1,
+         "late_cancel_rate": 0.1, "price_sensitivity": 0.5}  # fmt: skip
+    base, p = responses.chances(t, "new_return", "new_return", "sms", cfg, "new")
+    assert 0 < base < p < 1
+    assert responses.chances(t, "new_return", "new_return", "", cfg, "new") == (base, base)  # held out
+    assert responses.chances({**t, "left_on": "2026-05-01"}, "new_return", "new_return", "sms", cfg) == (0.0, 0.0)
+    assert responses.kept_chance(t, cfg) == pytest.approx(1 - 0.1 - 0.1 * 0.5)
+    assert responses.kept_chance({**t, "no_show_rate": 0.9, "late_cancel_rate": 0.5}, cfg) == pytest.approx(0.1)

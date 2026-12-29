@@ -1,0 +1,7 @@
+{
+  "note": "New patients who never came back: one completed visit, the first, 60 to 180 days ago, nothing booked since. One plain 'book your next visit' message each (lift group new_return), with its own holdout. Before 60 days most have not had a reason to come back yet; after 180 days the six-month cleaning reminder takes over",
+  "enabled": true,
+  "after_days": 60,
+  "until_days": 180,
+  "once_note": "Asked once per patient, held out or not"
+}

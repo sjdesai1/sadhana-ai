@@ -58,7 +58,13 @@ def render(report: Report) -> str:
     names = {"sms": "text", "email": "email"}
     channels = ", ".join(f"{n:,} by {names.get(c, c)}" for c, n in o["by_channel"].items())
     notes = "".join(f"<li>{escape(n)}</li>" for n in r["notes"])
-    labels = {"recall": "Recall", "treatment": "Treatment", "confirm": "Confirmations"}
+    labels = {
+        "recall": "Recall",
+        "treatment": "Treatment",
+        "confirm": "Confirmations",
+        "win_back": "Win-back",
+        "new_return": "New patients",
+    }
     seg_rows = "".join(
         f"<tr><td>{labels.get(x['lift_group'], x['lift_group'])}</td><td>{escape(x['segment'])}</td>"
         f"<td class=n>{x['n_outreach'] + x['n_holdout']:,}</td><td class=n>{_pct(x['rate_outreach'])}</td>"
@@ -92,6 +98,51 @@ def render(report: Report) -> str:
         + "</ul><p class=note>Learned from the patients outreach reached and the holdout it left alone, tested on "
         "patients it did not learn from. It sharpens as months add up.</p>"
         if up
+        else ""
+    )
+
+    def _rate(v: float | None) -> str:
+        return "" if v is None else _pct(v)
+
+    funnel_rows = "".join(
+        f"<tr><td>{escape(f['label'])}</td><td class=n>{f['messaged']:,}</td><td class=n>{_rate(f['reply_rate'])}</td>"
+        f"<td class=n>{_rate(f['book_rate'])}</td><td class=n>{_rate(f['kept_share'])}</td>"
+        f"<td class=n>{_rate(f['holdout_book_rate'] if f['booked'] is not None else f['holdout_kept_rate'])}</td></tr>"
+        for f in r.get("funnel") or []
+    )
+    funnel = (
+        "<h2>From message to visit</h2><table><tr><th>Outreach</th><th class=n>Messaged</th><th class=n>Replied</th>"
+        "<th class=n>Booked</th><th class=n>Came</th><th class=n>Left alone, booked</th></tr>"
+        f"{funnel_rows}</table><p class=note>Came: of the bookings whose visit has happened, the share kept; for "
+        "confirmations, the share who kept the visit (and, left alone, the share who kept it without a text). Left "
+        "alone: patients held back on purpose, to show what would have happened anyway. Replied: any reply within a "
+        "week.</p>"
+        if funnel_rows
+        else ""
+    )
+    np_ = r.get("new_patients") or {}
+    new_items = []
+    if np_:
+        new_items.append(f"{_pct(np_['first_visit_kept_rate'])} of {np_['first_visits_booked']:,} first visits in the "
+                         "last 12 months were kept.")  # fmt: skip
+        if np_["came_back_rate"] is not None:
+            new_items.append(
+                f"Of {np_['seen_6_to_12_months_ago']:,} new patients first seen 6 to 12 months ago, "
+                f"{_pct(np_['came_back_rate'])} came back for a second visit or have one booked."
+            )
+        if np_["first_exam_acceptance"] is not None:
+            new_items.append(
+                f"{_pct(np_['first_exam_acceptance'])} of the work found at their first exam was accepted"
+                + (f", against {_pct(np_['all_acceptance'])} for all patients" if np_["all_acceptance"] is not None
+                   else "") + "."
+            )  # fmt: skip
+        new_items.append(f"{np_['not_back_yet']:,} new patients seen 2 to 6 months ago have not come back and have "
+                         "nothing booked: outreach asks each of them once to book their next visit.")  # fmt: skip
+    new_patients = (
+        "<h2>New patients</h2><ul>" + "".join(f"<li>{x}</li>" for x in new_items) + "</ul>"
+        "<p class=note>New patients are the costliest to win: a kept first visit and a second visit are what turn "
+        "them into regular patients.</p>"
+        if new_items
         else ""
     )
     shown = ("population", "movers", "new_residents_seeing_dentist_month", "daytime_jobs", "median_income",
@@ -215,9 +266,13 @@ Margin to the office after labor, lab and materials: {_money(r["margin_total"])}
 <th class=n>Margin</th></tr>{rows}</table>
 <p class=note>* Not measured against a holdout yet; see the notes.</p>
 
+{funnel}
+
 {segments}
 
 {uplift}
+
+{new_patients}
 
 {year_end}
 
