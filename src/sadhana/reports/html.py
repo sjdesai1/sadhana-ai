@@ -33,6 +33,103 @@ def _pct(v: float) -> str:
     return f"{v:.0%}"
 
 
+def _owner_section(o: Row) -> str:
+    """Facts for the owner's own decisions: plans, referred-out work, hygiene hours, the weekly layout, new-patient
+    sources. Never a verdict on a plan or a patient group."""
+    parts = []
+    pm = o.get("payer_mix") or {}
+    if pm.get("payers"):
+        rows = "".join(
+            f"<tr><td>{escape(p['payer'])}</td><td class=n>{p['patients']:,}</td><td class=n>{p['chair_hours']:,.0f}"
+            f"</td><td class=n>{_pct(p['chair_share'])}</td><td class=n>{_money(p['collected'])}</td><td class=n>"
+            f"{_money(p['per_chair_hour']) if p['per_chair_hour'] is not None else ''}</td></tr>"
+            for p in pm["payers"]
+        )
+        low = "".join(
+            f"<li>{escape(p['payer'])}: {_money(p['per_chair_hour'])} an hour against {_money(pm['per_chair_hour'])} "
+            f"on average. The same {p['chair_hours']:,.0f} chair hours at the average would bring "
+            f"{_money(p['gap_at_average'])} more a year, if other work filled them.</li>"
+            for p in pm["low"]
+        )
+        parts.append(
+            "<h3>Plans: what each brings in per chair hour</h3><table><tr><th>Plan</th><th class=n>Patients</th>"
+            "<th class=n>Chair hours</th><th class=n>Share</th><th class=n>Collected</th><th class=n>Per hour</th>"
+            f"</tr>{rows}</table>" + (f"<ul>{low}</ul>" if low else "")
+            + "<p class=note>Last 12 months. A plan that pays less per hour can still bring patients the office wants, "
+            "or fill hours that would sit empty: weigh it before renegotiating or leaving a network.</p>"
+        )  # fmt: skip
+    ref = o.get("referred_out") or {}
+    if ref.get("items"):
+        rows = "".join(
+            f"<tr><td>{escape(k['kind'].replace('_', ' '))}</td><td class=n>{k['items']:,}</td><td class=n>"
+            f"{_money(k['fees'])}</td><td class=n>{_money(k['net'])}</td><td>"
+            f"{escape(k['would_take']) if k['would_take'] else 'a provider on staff can do it (referred by choice)'}"
+            "</td></tr>"
+            for k in ref["kinds"]
+        )
+        parts.append(
+            f"<h3>Work referred out: {ref['items']:,} items, {_money(ref['fees'])} in fees a year</h3><table><tr>"
+            "<th>Kind</th><th class=n>Items</th><th class=n>Fees</th><th class=n>After lab and materials</th>"
+            f"<th>Keeping it would take</th></tr>{rows}</table><p class=note>Referring out is often the right call "
+            "for the patient; this shows what the work is worth if the office ever adds the skill.</p>"
+        )
+    h = o.get("hygiene") or {}
+    if h:
+        days = h["first_open_in_days"]
+        wait = ("no open hour in the next four months" if days is None else "the first open hour is tomorrow"
+                if days == 1 else f"the first open hour is {days} days out")  # fmt: skip
+        verdict = (
+            f"Adding about {h['extra_hours_week']} hygiene hours a week would bring about "
+            f"{_money(h['extra_net_year'])} a year after the hygienist's pay."
+            if h["add_hours"]
+            else f"No need for more hours yet: add them when hygiene runs {_pct(h['full_at'])} full or the first "
+            f"open hour is {h['wait_at']} days out, with overdue patients to fill them."
+        )
+        parts.append(
+            f"<h3>Hygiene hours</h3><p>Hygiene ran {_pct(h['chair_use'])} full over the last 90 days; {wait}; "
+            f"{h['overdue_unbooked']:,} active patients are overdue with nothing booked. An hour of hygiene brings "
+            f"in {_money(h['collected_per_hour'])}, {_money(h['net_per_hour'])} after pay. {verdict}</p>"
+        )
+    tp = o.get("template") or {}
+    if tp.get("use"):
+        days = sorted({d for v in tp["use"].values() for d in v},
+                      key=("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").index)  # fmt: skip
+        head = "".join(f"<th class=n>{d}</th>" for d in days)
+        rows = "".join(
+            f"<tr><td>{escape(c)}</td>" + "".join(f"<td class=n>{_pct(v[d]) if d in v else ''}</td>" for d in days)
+            + "</tr>"
+            for c, v in tp["use"].items()
+        )  # fmt: skip
+        moves = "".join(
+            f"<li>{escape(m['column'])} runs {_pct(m['to_use'])} full on {m['to']} and {_pct(m['from_use'])} on "
+            f"{m['from']}: hours could move from {m['from']} to {m['to']}.</li>"
+            for m in tp["moves"]
+        )
+        parts.append(
+            f"<h3>The week's layout: how full each day ran</h3><table><tr><th></th>{head}</tr>{rows}</table>"
+            + (f"<ul>{moves}</ul>" if moves else "<p>No day runs full next to an empty one.</p>")
+            + "<p class=note>Last 90 days, booked time (kept or missed) against open time.</p>"
+        )  # fmt: skip
+    srcs = o.get("sources") or []
+    if srcs:
+        rows = "".join(
+            f"<tr><td>{escape(x['source'].replace('_', ' '))}</td><td class=n>{x['new_last_year']:,}</td>"
+            f"<td class=n>{_pct(x['came_back_rate']) if x['came_back_rate'] is not None else ''}</td>"
+            f"<td class=n>{_money(x['first_year_spend']) if x['first_year_spend'] is not None else ''}</td></tr>"
+            for x in srcs
+        )
+        parts.append(
+            "<h3>New patients by where they came from</h3><table><tr><th>Source</th><th class=n>Last 12 months</th>"
+            "<th class=n>Came back</th><th class=n>First-year spend</th></tr>"
+            f"{rows}</table><p class=note>From the referral source the front desk records. Came back: of those first "
+            "seen 6 to 12 months ago, a second visit or one booked. First-year spend: what those first seen 12 to 24 "
+            "months ago paid in their first year. Compare it with what each source costs.</p>"
+        )
+    if not parts:
+        return ""
+    return "<h2>For the owner</h2>" + "".join(parts)
+
+
 def render(report: Report) -> str:
     r = report.as_dict()
     start, end = r["period"]
@@ -240,6 +337,7 @@ def render(report: Report) -> str:
         if fee_items
         else ""
     )
+    owner = _owner_section(r.get("owner") or {})
     rt = r.get("retention") or {}
     retention = (
         f"<h2>Patients likely to leave</h2><p>{rt['high_risk']:,} of {rt['active_patients']:,} active patients have "
@@ -288,6 +386,8 @@ Margin to the office after labor, lab and materials: {_money(r["margin_total"])}
 {providers}
 
 {fee_section}
+
+{owner}
 
 {market}
 

@@ -33,6 +33,7 @@ from sadhana.messaging.templates import referral_marks
 from sadhana.office_calendar import Calendar, holidays
 from sadhana.optimizer.horizon import _appointments, forecast_office
 from sadhana.practice import fees as fee_check
+from sadhana.practice import owner as owner_section
 from sadhana.practice import scorecards
 
 Row = dict[str, Any]
@@ -66,6 +67,7 @@ class Report:
     fees: Row = field(default_factory=dict)  # fee schedule check, last 12 months of claims
     uplift: list[Row] = field(default_factory=list)  # who outreach moves: each group's model, and if it is used
     funnel: list[Row] = field(default_factory=list)  # per outreach type: reached, replied, booked, kept
+    owner: Row = field(default_factory=dict)  # payer mix, work referred out, hygiene hours, template, sources
     new_patients: Row = field(default_factory=dict)  # first visits kept, back for a second, first-exam acceptance
     notes: list[str] = field(default_factory=list)
 
@@ -120,6 +122,7 @@ class Report:
             "retention": self.retention,
             "uplift": self.uplift,
             "funnel": self.funnel,
+            "owner": self.owner,
             "new_patients": self.new_patients,
             "market": self.market,
             "market_insights": self.market_insights,
@@ -567,6 +570,7 @@ def build_report(engine: Engine, office_id: str, today: date, pool: list[str] | 
         report.year_end = _year_end(conn)
         report.providers = scorecards.build(conn, office, today, settings.configs_dir)
         report.fees = fee_check.check(conn, today, scorecards.load_settings(settings.configs_dir))
+        report.owner = owner_section.build(conn, office, today, settings.configs_dir)
     report.schedule = _schedule(engine, office, start)
     plan = forecast_office(engine, office_id, today).summary()
     report.next_90 = {k: plan[k] for k in ("utilization", "utilization_with_outreach", "outreach_value",

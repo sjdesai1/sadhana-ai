@@ -183,3 +183,41 @@ def test_new_patient_numbers(engine, report) -> None:
     with office_session(engine, OFFICE) as conn:
         assert n["not_back_yet"] == len(not_back(conn, SIM_TODAY, 60, 180))
     assert "New patients" in render(report)
+
+
+def test_owner_payer_mix_adds_up(report) -> None:
+    pm = report.owner["payer_mix"]
+    assert pm["payers"]
+    assert sum(p["chair_share"] for p in pm["payers"]) == pytest.approx(1.0, abs=0.01)
+    hours = sum(p["chair_hours"] for p in pm["payers"])
+    collected = sum(p["collected"] for p in pm["payers"])
+    assert pm["per_chair_hour"] == pytest.approx(collected / hours, rel=0.02)
+    for p in pm["low"]:  # called out only past both thresholds
+        assert p["per_chair_hour"] < 0.75 * pm["per_chair_hour"] and p["chair_share"] >= 0.03
+
+
+def test_owner_referred_out_says_what_keeping_it_would_take(report) -> None:
+    ref = report.owner["referred_out"]
+    assert ref["items"] > 0, "the solo office refers work out"
+    assert ref["fees"] == pytest.approx(sum(k["fees"] for k in ref["kinds"]), abs=1)
+    assert all(k["net"] <= k["fees"] for k in ref["kinds"])
+    # an implant crown referred with the implant goes with what the implant needs
+    assert any(k["would_take"] for k in ref["kinds"])
+
+
+def test_owner_hygiene_and_template(report) -> None:
+    h = report.owner["hygiene"]
+    assert 0 < h["chair_use"] < 1.5
+    assert h["net_per_hour"] == pytest.approx(h["collected_per_hour"] - h["hygienist_pay_per_hour"], abs=0.01)
+    assert (h["extra_hours_week"] >= 1) == h["add_hours"]
+    tp = report.owner["template"]
+    assert "hygiene" in tp["use"] and all(0 <= v <= 1.5 for d in tp["use"].values() for v in d.values())
+    for m in tp["moves"]:
+        assert m["to_use"] >= 0.9 and m["from_use"] <= 0.7
+
+
+def test_owner_sources_match_the_new_patient_count(report) -> None:
+    srcs = report.owner["sources"]
+    assert srcs and sum(s["new_last_year"] for s in srcs) == report.new_patients["new_last_year"]
+    assert all(s["came_back_rate"] is None or 0 <= s["came_back_rate"] <= 1 for s in srcs)
+    assert "For the owner" in render(report)
