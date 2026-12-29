@@ -96,7 +96,7 @@ def test_year_end_list_never_promises_more_than_is_left(synced) -> None:
     assert rows
     for r in rows:
         assert 0 < r["insurance_if_done_this_year"] <= r["benefits_left"] + 0.01
-        assert r["days_left"] == (date(SIM_TODAY.year, 12, 31) - SIM_TODAY).days
+        assert r["days_left"] == (date.fromisoformat(r["resets_on"]) - SIM_TODAY).days - 1 < 92  # its own plan year
     values = [r["insurance_if_done_this_year"] for r in rows]
     assert values == sorted(values, reverse=True)
     assert any(r["patient_saves_by_phasing"] > 0 for r in rows)

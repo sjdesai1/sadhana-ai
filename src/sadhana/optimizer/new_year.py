@@ -1,12 +1,13 @@
-"""January restart: patients who used up last year's insurance, or put off diagnosed work, when new benefits start.
+"""New plan year restart: patients who used up last plan year's insurance, or put off diagnosed work, when their
+own new plan year starts (most on January 1, some on July 1 or October 1).
 
 Two groups, both with work a dentist already diagnosed (never cosmetic):
 - Maxed out: last year's plan maximum used up (or nearly), with diagnosed work still open
 - Put off: declined diagnosed work in the last six months while insured (often waiting for new benefits)
 
-The list is built from December (so the desk can pre-book January) through February. In January and February
-outreach follows up with them first among treatment, with one line: "Your insurance benefits for the new year have
-started." It never promises what the new plan pays.
+Each patient is listed from a month before their reset (so the desk can pre-book) to two months after. From the
+reset on, outreach follows up with them first among treatment, with one line: "Your insurance benefits for the new
+plan year have started." It never promises what the new plan pays.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ from sadhana.data.queries import office_fees
 from sadhana.data.schema import new_year_restart
 
 Row = dict[str, Any]
-COLS = ["patient_id", "reason", "used_last_year", "plan_id", "code", "open_items", "open_value"]
+COLS = ["patient_id", "reason", "used_last_year", "plan_id", "code", "open_items", "open_value", "resets_on"]
 
 
 def load_settings(configs_dir: Path) -> Row:
@@ -37,7 +38,7 @@ def load_settings(configs_dir: Path) -> Row:
 class NewYear:
     today: date
     active: bool
-    outreach: bool = False  # January and February: outreach contacts this list
+    outreach: bool = False  # someone on the list is past their reset: outreach contacts them
     rows: pd.DataFrame = field(default_factory=lambda: pd.DataFrame(columns=COLS))
 
     def summary(self) -> Row:
@@ -52,18 +53,20 @@ class NewYear:
 
 
 def restart_list(conn: Connection, today: date, fees: dict[str, float], cfg: Row) -> pd.DataFrame:
-    benefit_year = today.year if today.month == 12 else today.year - 1
-    plans = {
-        pid: (float(mx or 0), float(used or 0), float(rem or 0))
-        for pid, mx, used, rem in conn.execute(
-            text(
-                "SELECT b.patient_id, b.annual_max, b.used, b.remaining FROM benefits b "
-                "JOIN patient_status s USING (patient_id) WHERE b.year = :y AND b.rank = 'primary' "
-                "AND s.status = 'active' ORDER BY b.patient_id"
-            ),
-            {"y": benefit_year},
+    # the plan year that ends (or ended) around today: its reset a month ahead to two months back. A row without
+    # dates is a calendar-year plan, which resets January 1
+    lo, hi = today - timedelta(days=cfg["list_days_after"]), today + timedelta(days=cfg["list_days_before"])
+    plans = {}
+    for pid, mx, used, rem, year, reset in conn.execute(
+        text(
+            "SELECT b.patient_id, b.annual_max, b.used, b.remaining, b.year, b.resets_on FROM benefits b "
+            "JOIN patient_status s USING (patient_id) WHERE b.rank = 'primary' AND s.status = 'active' "
+            "ORDER BY b.patient_id, b.year"
         )
-    }
+    ):
+        reset = reset or date(year + 1, 1, 1)
+        if lo <= reset <= hi:
+            plans[pid] = (float(mx or 0), float(used or 0), float(rem or 0), reset)
     if not plans:
         return pd.DataFrame(columns=COLS)
     cosmetic = set(cfg["cosmetic_codes"])
@@ -84,7 +87,7 @@ def restart_list(conn: Connection, today: date, fees: dict[str, float], cfg: Row
     since = today - timedelta(days=cfg["put_off_days"])
     rows = []
     for pid, g in items.groupby("patient_id", sort=True):
-        mx, used, rem = plans[pid]
+        mx, used, rem, reset = plans[pid]
         open_ = g[g["status"].isin(("proposed", "accepted"))]
         maxed = mx > 0 and rem <= max(cfg["maxed_dollars"], cfg["maxed_share"] * mx)
         put_off = g[g["status"].eq("declined") & g["status_on"].notna()]
@@ -98,7 +101,8 @@ def restart_list(conn: Connection, today: date, fees: dict[str, float], cfg: Row
         top = pick.sort_values(["fee", "plan_id"], ascending=[False, True]).iloc[0]
         rows.append(
             {"patient_id": pid, "reason": reason, "used_last_year": round(used, 2), "plan_id": top["plan_id"],
-             "code": top["code"], "open_items": len(pick), "open_value": round(float(pick["fee"].sum()), 2)}
+             "code": top["code"], "open_items": len(pick), "open_value": round(float(pick["fee"].sum()), 2),
+             "resets_on": reset}
         )  # fmt: skip
     out = pd.DataFrame(rows, columns=COLS)
     return out.sort_values(["open_value", "patient_id"], ascending=[False, True]).reset_index(drop=True)
@@ -106,10 +110,9 @@ def restart_list(conn: Connection, today: date, fees: dict[str, float], cfg: Row
 
 def build(conn: Connection, office: Row, today: date, configs_dir: Path) -> NewYear:
     cfg = load_settings(configs_dir)
-    if today.month not in cfg["list_months"]:
-        return NewYear(today, False)
     rows = restart_list(conn, today, office_fees(office, configs_dir), cfg)
-    return NewYear(today, True, today.month in cfg["outreach_months"], rows)
+    started = bool(len(rows)) and bool((rows["resets_on"] <= today).any())
+    return NewYear(today, bool(len(rows)), started, rows)
 
 
 def save(conn: Connection, office_id: str, ny: NewYear) -> None:

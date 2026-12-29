@@ -23,10 +23,6 @@
     "recall": 60,
     "win_back": 30
   },
-  "new_year_outreach_months": [
-    1,
-    2
-  ],
   "holdout_share": 0.2,
   "min_holdout_for_estimate": 100,
   "email_after_sms_stop": {

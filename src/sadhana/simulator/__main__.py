@@ -110,12 +110,15 @@ def _print_money(sim: Sim) -> None:
     )
     active = {h.patient_id for h in sim.history if h.status == "active"}
     this_year = [
-        b for b in sim.money.benefits if b.year == SIM_TODAY.year and b.rank == "primary" and b.patient_id in active
+        b
+        for b in sim.money.benefits
+        if b.starts_on <= SIM_TODAY < b.resets_on and b.rank == "primary" and b.patient_id in active
     ]
     unused = sum(b.remaining for b in this_year)
     print(
-        f"  benefits {SIM_TODAY.year}: {len(this_year)} active insured patients, ${unused / 1000:,.0f}k unused "
-        f"(${unused / max(len(this_year), 1):,.0f} each), expiring Dec 31"
+        f"  benefits now: {len(this_year)} active insured patients, ${unused / 1000:,.0f}k unused "
+        f"(${unused / max(len(this_year), 1):,.0f} each), each expiring when its plan year ends "
+        f"({sum(b.resets_on.month != 1 for b in this_year)} plans not on the calendar year)"
     )
 
 

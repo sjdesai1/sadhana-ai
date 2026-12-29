@@ -120,8 +120,8 @@ def render(report: Report) -> str:
     )
     ye = r.get("year_end") or {}
     year_end = (
-        "<h2>Insurance resetting Dec 31</h2><ul>"
-        f"<li>{ye['covered_checkups']:,} patients can still use this year's covered cleaning and exam, about "
+        "<h2>Insurance resetting in the next three months</h2><ul>"
+        f"<li>{ye['covered_checkups']:,} patients can still use this plan year's covered cleaning and exam, about "
         f"{_money(ye['visit_value'])} of visits ({_money(ye['benefits_left'])} unused on their plans in total). "
         f"Outreach reached {ye['contacted']:,} of them first among cleanings due; {ye['booked']:,} booked.</li>"
         f"<li>{ye['notes']:,} booked visits have a note for the dentist: benefits left and diagnosed work not yet "
@@ -244,7 +244,7 @@ done, {d["escalated"]:,} escalated, {d["still_open"]:,} still open</li>
 <li>{o["held_out"]:,} patients left alone on purpose, to measure what outreach changes</li></ul>
 
 <h2>Insurance</h2>
-<ul>{payers}<li>{_money(ins["benefits_resetting_dec_31"])} of insurance resets on Dec 31 for
+<ul>{payers}<li>{_money(ins["benefits_resetting_dec_31"])} of insurance resets in the next three months for
 {ins["patients_with_benefits_left"]:,} patients with diagnosed work still open</li></ul>
 
 <h2>The next 90 days</h2>

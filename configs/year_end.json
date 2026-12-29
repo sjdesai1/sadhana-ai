@@ -1,6 +1,6 @@
 {
-  "note": "Year-end insurance push: benefits that reset Dec 31. Preventive and diagnosed care only; cosmetic only with marketing consent, out of pocket and approved by the dentist",
-  "months": [10, 11, 12],
+  "note": "Benefits before they reset: each patient in the 92 days before their own plan year ends (most on Dec 31, some on Jun 30 or Sep 30), all year. Preventive and diagnosed care only; cosmetic only with marketing consent, out of pocket and approved by the dentist",
+  "window_days": 92,
   "cleaning_codes": ["D1110", "D1120", "D4910"],
   "cleanings_per_year": 2,
   "checkup_visit_codes": ["D1110", "D0120"],

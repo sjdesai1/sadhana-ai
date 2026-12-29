@@ -253,6 +253,8 @@ benefits = Table(
     Column("remaining", MONEY),
     Column("deductible", MONEY),
     Column("deductible_met", MONEY),
+    Column("starts_on", Date),  # the plan year: most start January 1, some July 1 or October 1
+    Column("resets_on", Date),  # the day a new plan year starts; empty means January 1
 )
 
 balances = Table(
@@ -339,7 +341,7 @@ market_facts = Table(  # the office's market from public sources: describes the 
     Column("fetched_at", DateTime(timezone=True), server_default=func.now()),
 )
 
-year_end_checkups = Table(  # Oct-Dec: patients who can still use this year's covered cleaning before Dec 31
+year_end_checkups = Table(  # patients who can still use this plan year's covered cleaning before it resets
     "year_end_checkups",
     metadata,
     _office(),
@@ -348,6 +350,7 @@ year_end_checkups = Table(  # Oct-Dec: patients who can still use this year's co
     Column("cleanings_this_year", Integer),
     Column("last_cleaning", Date),
     Column("due_from", Date),  # earliest date the plan pays for the next one
+    Column("resets_on", Date),  # when this patient's plan year starts over
     Column("visit_value", MONEY),  # a cleaning and exam at the office's fees
 )
 
@@ -389,7 +392,7 @@ year_end_cosmetic = Table(  # cosmetic items for consenting patients, out of poc
     Column("note", Text),
 )
 
-new_year_restart = Table(  # Dec-Feb: maxed out or put off diagnosed work, for when new benefits start
+new_year_restart = Table(  # maxed out or put off diagnosed work, for when each patient's new plan year starts
     "new_year_restart",
     metadata,
     _office(),
@@ -400,6 +403,7 @@ new_year_restart = Table(  # Dec-Feb: maxed out or put off diagnosed work, for w
     Column("code", String(8)),
     Column("open_items", Integer),
     Column("open_value", MONEY),
+    Column("resets_on", Date),  # when this patient's new plan year starts: texts begin then
 )
 
 reminder_plan = Table(  # reminders by risk: the confirmation text and day-before call for each booked visit

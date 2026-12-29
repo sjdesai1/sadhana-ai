@@ -60,7 +60,7 @@ Product versions (v1 launch, then v2 to v5), pricing and verticals: `docs/strate
   each office's own patients; graded against each office's truth after the last scorecard run
 - Outreach effects checked against published trials (docs/12_benchmarks.md): the simulator sits in range; the
   planner's assumed lifts halved to match (recall 15%, treatment 7%) and it uses the pooled lift
-- Last updated with: treatment acceptance done (cosmetic by code or by how it was charted); items held for real data on the pilot readiness list
+- Last updated with: benefits reminders all year, by each patient's own plan year (docs/37_m34_plan_years.md)
 
 ## Known limits
 
@@ -133,9 +133,9 @@ flagged against not flagged):
    shares codes with needed care (bonding, tooth-colored replacements, gum contouring) marked by how the dentist
    charted it. Sleep apnea appliances wait for v2 billing (medical insurance); Botox and fillers stay off until NY
    scope of practice is checked
-4. Patient outreach: referral asks, new patients who never came back, balance reminders, benefits reminders all year
-   (including plans that reset on a date other than January 1: simulated plan years now, from the office's
-   insurance data at the pilot, from the payer with v2's eligibility check)
+4. Patient outreach. Part 1 done (docs/37_m34_plan_years.md): benefits reminders all year, each patient before their
+   own plan year resets (simulated plan years now, from the office's insurance data at the pilot, from the payer
+   with v2's eligibility check). Part 2: referral asks, new patients who never came back, balance reminders
 5. Owner report: payer mix review, work referred out, when to add hygiene hours, schedule template advice
 
 Pilot readiness, items found so far:

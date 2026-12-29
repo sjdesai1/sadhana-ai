@@ -56,7 +56,7 @@ def test_unused_benefits_match_the_benefits_ledger(engine, synced, solo_sim, fee
     expected = sum(
         b.remaining
         for b in solo_sim.money.benefits
-        if b.year == SIM_TODAY.year and b.rank == "primary" and b.patient_id in active and b.remaining > 0
+        if b.starts_on <= SIM_TODAY < b.resets_on and b.rank == "primary" and b.patient_id in active and b.remaining > 0
     )
     with office_session(engine, "solo_manhattan") as conn:
         rows = queries.unused_benefits(conn, SIM_TODAY, fees)

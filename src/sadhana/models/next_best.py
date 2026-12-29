@@ -3,12 +3,14 @@
 Only items a dentist already diagnosed are candidates, so every suggestion is clinically appropriate.
 Cosmetic items need the patient's marketing consent. Each item is valued as
     chance it gets booked x office fee x priority weight
-with urgent work weighted up, and the reason the desk sees says why: urgent, benefits that expire Dec 31,
-or work the patient already said yes to but never booked. Suggestions go to the office's own outreach and
+with urgent work weighted up, and the reason the desk sees says why: urgent, benefits that expire when the plan
+year ends, or work the patient already said yes to but never booked. Suggestions go to the office's own outreach and
 staff (decision 0007), never straight to the patient as a sales pitch.
 """
 
 from __future__ import annotations
+
+from datetime import date, timedelta
 
 import pandas as pd
 
@@ -26,6 +28,8 @@ def pick(
     benefits_this_year: dict[str, float],
     month: int | None = None,
     seasons: dict | None = None,
+    *,
+    resets: dict[str, date] | None = None,
 ) -> pd.DataFrame:
     """One row per patient with open work: the item to raise, its value and why. `seasons` (messaging.json
     cosmetic_seasons) moves cosmetic items up in the months people want them and down the rest of the year."""
@@ -65,7 +69,9 @@ def pick(
         if r["status"] == "accepted":
             parts.append("already said yes, not booked")
         if r["benefits_this_year"] > 0:
-            parts.append(f"${r['benefits_this_year']:,.0f} of insurance expires Dec 31")
+            reset = (resets or {}).get(r["patient_id"])
+            last = (reset - timedelta(days=1)).strftime("%b %-d") if reset else "Dec 31"
+            parts.append(f"${r['benefits_this_year']:,.0f} of insurance expires {last}")
         return "; ".join(parts) or "diagnosed, not booked"
 
     best["reason"] = best.apply(reason, axis=1)

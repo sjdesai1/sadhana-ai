@@ -100,7 +100,8 @@ def test_new_year_list_is_maxed_out_or_put_off_diagnosed_work(engine, office) ->
             assert dec - timedelta(days=cfg["put_off_days"]) <= status_on <= dec
 
 
-def test_new_year_texts_start_in_january_and_nothing_in_november(engine, office) -> None:
+def test_restart_follows_each_patients_own_plan_year(engine, office) -> None:
+    """Calendar-year plans restart in January; in November only plans that started over October 1 are listed."""
     with office_session(engine, OFFICE) as conn:
         jan = new_year.build(conn, office, date(SIM_TODAY.year + 1, 1, 10), settings.configs_dir)
         nov = new_year.build(conn, office, SIM_TODAY, settings.configs_dir)
@@ -108,6 +109,7 @@ def test_new_year_texts_start_in_january_and_nothing_in_november(engine, office)
         saved = conn.execute(text("SELECT count(*) FROM new_year_restart")).scalar()
         new_year.save(conn, OFFICE, nov)
     assert jan.active and jan.outreach and saved == len(jan.rows)
-    assert not nov.active and nov.rows.empty
+    assert all(r.month == 1 for r in jan.rows["resets_on"])
+    assert nov.rows.empty or all(r == date(SIM_TODAY.year, 10, 1) for r in nov.rows["resets_on"])
     line = render("treatment", "English", "sms", office="Demo", new_benefits=True)
-    assert "new year have started" in line and "free" not in line.lower()
+    assert "new plan year have started" in line and "free" not in line.lower()

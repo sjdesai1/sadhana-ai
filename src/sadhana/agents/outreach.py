@@ -24,7 +24,7 @@ from sqlalchemy import Connection, insert, text
 
 from sadhana.agents import desk, reply_signal, uplift
 from sadhana.config import settings as app_settings
-from sadhana.data.queries import office_fees
+from sadhana.data.queries import CURRENT_PLAN, current_plan, office_fees
 from sadhana.data.schema import messages, outreach_targets
 from sadhana.messaging.policy import Policy
 from sadhana.messaging.templates import language_code, render
@@ -134,12 +134,25 @@ class OutreachAgent:
         self.recall = q(
             "SELECT patient_id, score FROM scores WHERE model = 'recall_self_book' ORDER BY score, patient_id"
         )
-        self.new_year = q("SELECT patient_id, plan_id, code FROM new_year_restart ORDER BY open_value DESC, patient_id")
-        ny_cfg = settings.get("new_year_outreach_months", [1, 2])
-        if today.month not in ny_cfg:
-            self.new_year = self.new_year.iloc[0:0]  # the list is for the desk in December; texts start in January
+        # texts start on each patient's own reset; before it the list is for the desk to pre-book
+        self.new_year = q(
+            "SELECT patient_id, plan_id, code, resets_on FROM new_year_restart ORDER BY open_value DESC, patient_id"
+        )
+        if len(self.new_year):
+            started = self.new_year["resets_on"].map(lambda r: r is None or r <= today)
+            self.new_year = self.new_year[started]
         self.new_year_ids = set(self.new_year["patient_id"]) if len(self.new_year) else set()
-        self.year_end = q("SELECT patient_id, due_from FROM year_end_checkups ORDER BY remaining DESC, patient_id")
+        self.year_end = q(
+            "SELECT patient_id, due_from, resets_on FROM year_end_checkups ORDER BY remaining DESC, patient_id"
+        )
+        # each insured patient's current plan year reset, for the line on when benefits reset
+        self.resets = {
+            pid: r
+            for pid, r in self.conn.execute(
+                text(f"SELECT b.patient_id, b.resets_on FROM benefits b WHERE b.rank = 'primary' AND {CURRENT_PLAN}"),
+                current_plan(self.today),
+            ).tuples()
+        }
         self.year_end_ids = set(self.year_end["patient_id"]) if len(self.year_end) else set()
         # gone 18 months or more, most valuable first (optimizer/win_back.py); archived patients are never listed
         self.win_back = q("SELECT patient_id FROM win_back_list ORDER BY value_if_back DESC, months_gone, patient_id")
@@ -220,7 +233,7 @@ class OutreachAgent:
                     add(r.patient_id, "slot_offer", "treatment" if r.plan_id else "recall", f"slot{r.id}", r.code)
         limit = self.s["daily_limit"]
         n = 0
-        for r in self.new_year.itertuples() if len(self.new_year) else []:  # Jan-Feb: new benefits have started
+        for r in self.new_year.itertuples() if len(self.new_year) else []:  # their new plan year has started
             if n >= limit["treatment"]:
                 break
             before = len(out)
@@ -233,7 +246,7 @@ class OutreachAgent:
             add(r.patient_id, "treatment", "treatment", r.plan_id, r.code)
             n += len(out) - before
         n = 0
-        for r in self.year_end.itertuples() if len(self.year_end) else []:  # Oct-Dec: benefits reset Dec 31
+        for r in self.year_end.itertuples() if len(self.year_end) else []:  # benefits reset within three months
             if n >= limit["recall"]:
                 break
             if r.due_from is not None and r.due_from > day + timedelta(days=30):
@@ -292,6 +305,8 @@ class OutreachAgent:
             )
         if t.purpose == "recall":
             fields["benefits_expiring"] = t.ref_id.startswith("yearend-")
+        if fields.get("benefits_expiring"):
+            fields["benefits_reset"] = self.resets.get(t.patient_id)
         if t.purpose == "treatment" and t.patient_id in self.new_year_ids:
             fields["new_benefits"] = True
         return render(t.purpose, lang, channel, **fields)
