@@ -69,7 +69,8 @@ INFO_ROWS = [
     "opt_outs", "booked_by_text", "refilled", "recall_lift_true", "recall_lift_measured", "treatment_lift_true",
     "treatment_lift_measured", "win_back_lift_true", "win_back_lift_measured", "care_due_lift_true",
     "care_due_lift_measured", "re_present_lift_true", "re_present_lift_measured", "new_return_lift_true",
-    "new_return_lift_measured", "win_back_list",
+    "new_return_lift_measured", "lab_ready_lift_true", "lab_ready_lift_measured", "balance_lift_true",
+    "balance_lift_measured", "win_back_list",
     "win_back_messaged_archived", "recovered_at_least", "recovered_likely", "recovered_true",
     "recovered_at_least_pooled", "recovered_likely_pooled", "utilization_90d",
     "utilization_90d_with_outreach", "outreach_value_90d",
@@ -291,7 +292,16 @@ def _outreach_metrics(engine: Engine, label: str, sim_dir: Path, days: int, m: R
     cfg = responses.load_settings(settings.configs_dir)
     est = {e["lift_group"]: e for e in r.estimates if not e["segment"]}
     with office_session(engine, label) as conn:
-        for group in ("recall", "treatment", "win_back", "care_due", "re_present", "new_return"):
+        for group in (
+            "recall",
+            "treatment",
+            "win_back",
+            "care_due",
+            "re_present",
+            "new_return",
+            "lab_ready",
+            "balance",
+        ):
             if group in est:
                 true = responses.true_lift(conn, truth, cfg, group)
                 info[f"{group}_lift_true"] = round(true, 4)
@@ -356,6 +366,18 @@ def _outreach_metrics(engine: Engine, label: str, sim_dir: Path, days: int, m: R
             ),
             "holdout_messaged": q(
                 "SELECT count(*) FROM messages JOIN outreach_targets USING (target_id) WHERE arm = 'holdout'"
+            ),
+            # the same words to the same person twice within a week (messaging.json duplicate_days)
+            "duplicate_within_week": q(
+                "SELECT count(*) FROM messages a JOIN messages b ON a.contact_id = b.contact_id AND a.body = b.body "
+                "AND a.message_id < b.message_id AND abs(b.sent_on - a.sent_on) < 7 "
+                "WHERE a.kind IN ('outreach', 'review', 'referral') AND b.kind IN ('outreach', 'review', 'referral')"
+            ),
+            # a referral ask promotes the office: only to contacts who agreed to hear more than care
+            "referral_without_consent": q(
+                "SELECT count(*) FROM messages m JOIN patients c ON c.patient_id = m.contact_id "
+                "WHERE (m.kind = 'referral' OR (m.kind = 'review' AND (m.body LIKE '%mention your name%' "
+                "OR m.body LIKE '%mencionar su nombre%'))) AND NOT coalesce(c.marketing_consent, false)"
             ),
         }
         info["violations"] = violations
@@ -639,6 +661,8 @@ def render(results: list[Row]) -> str:
             "care_due_lift_covered",
             "re_present_lift_covered",
             "new_return_lift_covered",
+            "lab_ready_lift_covered",
+            "balance_lift_covered",
         )
         if k in r["info"]
     ]

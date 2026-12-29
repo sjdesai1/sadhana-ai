@@ -29,6 +29,7 @@ from sadhana.data.queries import NEW_PATIENTS, not_back
 from sadhana.economics import observed
 from sadhana.economics.engine import build, inputs_for
 from sadhana.market.build import insights as market_insights
+from sadhana.messaging.templates import referral_marks
 from sadhana.office_calendar import Calendar, holidays
 from sadhana.optimizer.horizon import _appointments, forecast_office
 from sadhana.practice import fees as fee_check
@@ -210,6 +211,7 @@ FUNNEL_LABELS = {
     "treatment": "Treatment follow-up",
     "win_back": "Gone 18 months or more",
     "new_return": "New patients not back yet",
+    "lab_ready": "Lab work ready",
     "confirm": "Visit confirmations",
 }
 
@@ -229,7 +231,7 @@ def _funnel(conn: Connection) -> list[Row]:
             "count(*) FILTER (WHERE r.kept) AS kept "
             "FROM outreach_targets t JOIN outreach_results r USING (target_id) "
             "LEFT JOIN messages m ON m.target_id = t.target_id AND m.kind = 'outreach' "
-            "WHERE t.lift_group IN ('recall', 'treatment', 'win_back', 'new_return', 'confirm') "
+            "WHERE t.lift_group IN ('recall', 'treatment', 'win_back', 'new_return', 'lab_ready', 'confirm') "
             "AND ((t.arm = 'outreach' AND t.status = 'messaged') OR t.arm = 'holdout') GROUP BY 1, 2"
         )
     ).mappings()
@@ -306,8 +308,21 @@ def _new_patients(conn: Connection, today: date, configs_dir: Path) -> Row:
         ),
         {"y": year},
     ).one()
+    referred, asks = conn.execute(
+        text(
+            f"WITH np AS ({NEW_PATIENTS}) SELECT (SELECT count(*) FROM np JOIN referrals r USING (patient_id) "
+            "WHERE np.first_visit > :y AND r.source = 'referral'), (SELECT count(*) FROM messages "
+            "WHERE kind = 'referral' OR (kind = 'review' AND body LIKE ANY(:marks)))"
+        ),
+        {"y": year, "marks": referral_marks()},
+    ).one()
+    new_year_n = conn.execute(
+        text(f"WITH np AS ({NEW_PATIENTS}) SELECT count(*) FROM np WHERE first_visit > :y"), {"y": year}
+    ).scalar()
     nr = json.loads((configs_dir / "new_return.json").read_text())
     return {
+        "new_last_year": int(new_year_n or 0), "referred_by_a_patient": int(referred or 0),
+        "referred_share": round(referred / new_year_n, 4) if new_year_n else None, "referral_asks": int(asks or 0),
         "first_visits_booked": int(booked), "first_visits_kept": int(kept),
         "first_visit_kept_rate": round(kept / booked, 4),
         "seen_6_to_12_months_ago": int(seen), "came_back": int(back),
@@ -350,19 +365,22 @@ def build_report(engine: Engine, office_id: str, today: date, pool: list[str] | 
         show = float(kept or 0.88)  # a booking is worth something only if the patient comes
 
         # recovered: outreach, by group, from the measured difference against the holdout
-        at_visit = ("confirm", "care_due")  # measured on the visit itself: no show rate to apply
+        at_visit = ("confirm", "care_due", "balance")  # measured on the visit (or the payment) itself: no show rate
         for group, label in (("recall", "Recall outreach"), ("treatment", "Treatment follow-up"),
                              ("confirm", "Confirmations of at-risk visits"),
                              ("care_due", "Care due, flagged on the huddle sheet"),
                              ("re_present", "Declined treatment presented again"),
-                             ("new_return", "New patients back for a second visit")):  # fmt: skip
+                             ("new_return", "New patients back for a second visit"),
+                             ("lab_ready", "Lab work placed after a ready text"),
+                             ("balance", "Balances paid after a reminder")):  # fmt: skip
             if group not in lifts:
                 continue
             own, est = lifts[group]
             targets = conn.execute(
-                text("SELECT code FROM outreach_targets WHERE arm = 'outreach' AND lift_group = :g ORDER BY target_id"),
+                text("SELECT code, patient_id FROM outreach_targets WHERE arm = 'outreach' AND lift_group = :g "
+                     "ORDER BY target_id"),
                 {"g": group},
-            ).all()
+            ).all()  # fmt: skip
             if not targets:
                 continue
             # the lift (pooled when other offices measured it too) applied to this office's own people: of those
@@ -371,10 +389,19 @@ def build_report(engine: Engine, office_id: str, today: date, pool: list[str] | 
             extra = max(0.0, lift_used) * (1 - rate_holdout) * len(targets)
             if group not in at_visit:  # confirmations and care due are measured on the visit already
                 extra *= show
-            if group in ("treatment", "care_due", "re_present"):  # the value of the item itself
-                vals = [values.get(c, (0.0, 0.0)) for (c,) in targets]
+            if group in ("treatment", "care_due", "re_present", "lab_ready"):  # the value of the item itself
+                vals = [values.get(c, (0.0, 0.0)) for c, _ in targets]
                 coll = sum(v[0] for v in vals) / len(vals)
                 marg = sum(v[1] for v in vals) / len(vals)
+            elif group == "balance":  # the family's own balance, as it stood: cash in, no chair time
+                owed = dict(
+                    conn.execute(
+                        text("SELECT guarantor_id, greatest(balance - coalesce(insurance_pending, 0), 0) "
+                             "FROM balances WHERE guarantor_id = ANY(:p)"),
+                        {"p": [p for _, p in targets]},
+                    ).all()
+                )  # fmt: skip
+                coll = marg = sum(float(owed.get(p) or 0) for _, p in targets) / len(targets)
             else:
                 coll, marg = hyg_collected, hyg_margin
             # the 95% range on the lift, in the same terms: extra visits at the low and high end

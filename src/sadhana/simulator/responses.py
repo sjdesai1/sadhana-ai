@@ -32,8 +32,12 @@ Row = dict[str, Any]
 
 VIA = {"desk_call": "desk_call", "flagged": "huddle"}  # how a target without a message reached the patient
 CLINICAL = ("care_due", "re_present")  # flagged on the huddle sheet, not messaged
-OWN_STREAM = ("new_return",)  # added later: its own random stream, so every earlier group's results stay as they were
-AT_VISIT = ("confirm", "care_due")  # the outcome is the visit itself (or the item done at it), as the report has it
+OWN_STREAM = (
+    "new_return",
+    "lab_ready",
+    "balance",
+)  # added later: its own random stream, so every earlier group's results stay as they were
+AT_VISIT = ("confirm", "care_due", "balance")  # the outcome is itself kept: the visit, the item done, the payment
 
 
 def kept_chance(t: Row, cfg: Row) -> float:
@@ -44,11 +48,14 @@ def kept_chance(t: Row, cfg: Row) -> float:
 
 
 def _window(cfg: Row, group: str) -> int:
-    """Days until the outcome is known: a confirmation on the visit, care due at the visit itself, the rest 90."""
+    """Days until the outcome is known: a confirmation on the visit, care due at the visit itself, a balance paid
+    within its own window, the rest 90."""
     if group == "confirm":
         return cfg["confirm_window_days"]
     if group == "care_due":
         return 0
+    if group == "balance":
+        return cfg["balance_window_days"]
     return cfg["window_days"]
 
 
@@ -109,6 +116,14 @@ def chances(
             return 0.0, 0.0  # moved away or switched dentists: no message brings them back
         base = t["recall_compliance"] * nat[f"{group}_scale"]
         effect = lift[group]
+    elif group == "lab_ready":
+        if t.get("left_on"):
+            return 0.0, 0.0
+        base = min(0.85, nat["lab_ready_scale"] * (0.5 + t["trust_baseline"]))  # most come back to have it placed
+        effect = lift["lab_ready"]
+    elif group == "balance":
+        base = nat["balance_scale"] * (1.3 - t["price_sensitivity"])  # pays within the window with no reminder
+        effect = lift["balance"]
     else:
         base = t["trust_baseline"] * (1 - t["price_sensitivity"] / 2) * nat["treatment_scale"]
         effect = lift["treatment"] * (1.4 - t["price_sensitivity"])

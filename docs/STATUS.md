@@ -137,10 +137,10 @@ flagged against not flagged):
    own plan year resets (simulated plan years now, from the office's insurance data at the pilot, from the payer
    with v2's eligibility check). Part 2a done (docs/38_m35_new_patients_and_funnel.md): new patients who never came
    back, the outreach funnel on the report (messaged, replied, booked, came), new-patient numbers (first visits
-   kept, back for a second visit, first-exam acceptance). Part 2b: referral asks, balance reminders, lab cases
-   back with no visit booked to place them (crowns, bridges, night guards, retainers, aligners, dentures: a text
-   to book, a huddle and digest line), and a check that the same message never goes to the same person twice,
-   and referral asks that record who referred each new patient
+   kept, back for a second visit, first-exam acceptance). Part 2b done (docs/39_m36_labs_balances_referrals.md):
+   lab work back with no visit booked (text, huddle and digest lines), balance reminders (no amount, no link), the referral line on established
+   patients' review requests with who referred each new patient, no identical text twice in a week, and
+   benefits labeled as estimates
 5. Owner report: payer mix review, work referred out, when to add hygiene hours, schedule template advice,
    new patients by source (ads, promotions, referrals, insurance directory, walk-ins: how many, how many came
    back, first-year spend; from the practice software's referral source, simulated until the pilot)

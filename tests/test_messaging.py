@@ -97,3 +97,14 @@ def test_new_patient_follow_up_reads_as_a_thank_you_and_an_ask() -> None:
     assert body.startswith("Hi, this is Demo Office. Thanks again for choosing us for your first visit.")
     assert "reply YES" in body and body.endswith("Reply STOP to opt out.")
     assert render("new_return", "Spanish", "sms", office="X").startswith("Hola")
+
+
+def test_new_kinds_of_message_read_plainly() -> None:
+    lab = render("lab_ready", "English", "sms", office="Demo Office")
+    assert "ready to be placed" in lab and "Reply YES" in lab
+    bal = render("balance", "English", "sms", office="Demo Office")
+    assert "$" not in bal and "http" not in bal and "payment plan" in bal
+    ref = render("referral", "English", "sms", office="Demo Office")
+    assert "mention your name" in ref and "$" not in ref
+    for key in ("lab_ready", "balance", "referral"):
+        assert render(key, "Spanish", "sms", office="X").startswith(("Hola", "Gracias"))

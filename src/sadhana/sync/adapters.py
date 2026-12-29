@@ -43,6 +43,8 @@ SIM_FILES = {
     "payments": "payments.csv",
     "benefits": "benefits.csv",
     "balances": "balances.csv",
+    "lab_cases": "lab_cases.csv",
+    "referrals": "referrals.csv",
 }
 
 

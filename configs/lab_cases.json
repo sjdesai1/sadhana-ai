@@ -1,0 +1,7 @@
+{
+  "note": "Lab work back with no visit booked to place it (crowns, bridges, dentures, night guards, retainers, aligners: any catalog item with lab days). The office usually cannot bill until it is placed. One text to book the visit (lift group lab_ready, its own holdout), a huddle line when the patient is already on the day's schedule, and a digest line with the count and value",
+  "enabled": true,
+  "back_days": 2,
+  "back_note": "Picked from the second day after the case came back, so the desk's own call usually comes first",
+  "once_note": "Asked once per case, held out or not"
+}

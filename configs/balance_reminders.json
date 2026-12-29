@@ -1,0 +1,8 @@
+{
+  "note": "Balance reminders: the family's own balance (not what insurance still owes), at least min_balance and partly over 30 days old, never on a payment plan. One plain text to the guarantor, no amount and no payment link (the amount is checked and taken by the front desk); a reply goes to the desk. Its own held-back group (lift group balance), measured on whether the balance is paid within window_days",
+  "enabled": true,
+  "min_balance": 50,
+  "window_days": 60,
+  "once_per_days": 90,
+  "once_note": "At most one reminder per guarantor every 90 days, held out or not"
+}

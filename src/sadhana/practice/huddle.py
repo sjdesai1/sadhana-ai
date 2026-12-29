@@ -118,6 +118,15 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
         {"p": pids},
     ):
         open_tx.setdefault(r["patient_id"], []).append(r["code"])
+    lab_waiting: dict[str, list[str]] = {}  # lab work back and not placed, with no visit booked to place it
+    for r in _rows(
+        conn,
+        "SELECT l.patient_id, l.code FROM lab_cases l JOIN treatment_plan t ON t.plan_id = l.plan_id "
+        "WHERE l.patient_id = ANY(:p) AND l.received_on <= :d AND l.seated_on IS NULL AND t.status = 'accepted' "
+        "ORDER BY l.patient_id, l.received_on, l.case_id",
+        {"p": pids, "d": day},
+    ):
+        lab_waiting.setdefault(r["patient_id"], []).append(r["code"])
     due_family: dict[str, int] = {}
     households = sorted({p["household_id"] for p in people.values() if p.get("household_id")})
     if households:
@@ -192,6 +201,11 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
             value = sum(fees.get(c, 0.0) for c in codes)
             flags.append({"kind": "treatment", "text": f"{len(codes)} diagnosed item{'s' if len(codes) > 1 else ''} "
                           f"not booked ({', '.join(codes[:4])}), about ${value:,.0f}: for the dentist"})  # fmt: skip
+        if lab_waiting.get(pid):
+            codes = lab_waiting[pid]
+            flags.append({"kind": "lab_ready", "text": f"lab work back and not placed ({', '.join(codes)}), about "
+                          f"${sum(fees.get(c, 0.0) for c in codes):,.0f}: place it today if there is time, or book "
+                          "the visit before they leave"})  # fmt: skip
         if churn.get(pid, 0.0) >= cfg["churn_risk"]:
             flags.append({"kind": "likely_to_leave", "text": "likely to leave: book the next visit before they go",
                           "why": why_of("churn", pid)})  # fmt: skip
@@ -255,6 +269,7 @@ def build(conn: Connection, office: Row, day: date, configs_dir: Path) -> Row:
                 "late",
                 "care_due",
                 "re_present",
+                "lab_ready",
             )
         },  # fmt: skip
         "left_unbooked": left_unbooked(conn, day, fees, cfg),
@@ -443,7 +458,7 @@ text-align:left}}ul{{margin:0;padding-left:16px}}.at_risk,.balance{{color:#9a341
 {h["counts"]["insurance"]} insurance to re-check, {h["counts"]["treatment"]} with diagnosed work to discuss,
 {h["counts"]["cosmetic"]} opted in and likely interested in cosmetic options (for the dentist),
 {h["counts"].get("care_due", 0)} due for care the plan pays for, {h["counts"].get("re_present", 0)} with declined
-treatment to present again.</p>
+treatment to present again, {h["counts"].get("lab_ready", 0)} with lab work back and not placed.</p>
 <table><tr><th>Time</th><th>Provider</th><th>Patient</th><th>Booked</th><th>Needs</th></tr>{rows}</table>
 <h2>Left without a next visit ({h["left_unbooked"][0]["visit_date"] if h["left_unbooked"] else "last day"})</h2>
 <ul>{left}</ul>

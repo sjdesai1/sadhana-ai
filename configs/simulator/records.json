@@ -1,0 +1,21 @@
+{
+  "source": "Hidden: records a practice keeps alongside the chart, simulated after everything else so nothing earlier moves",
+  "lab": {
+    "turnaround_spread_days": 2,
+    "prep_before_seat_days": [3, 10],
+    "scheduled_prepped": 0.6,
+    "accepted_back_unbooked": 0.15,
+    "accepted_note": "Of accepted lab work with no visit booked, the share whose preparation was done and whose case came back from the lab, waiting to be placed (patients who cancelled the placing visit and never rebooked). An assumption until the pilot's own lab records",
+    "back_within_days": 90
+  },
+  "referral_sources": {
+    "referral": 0.3,
+    "insurance_directory": 0.2,
+    "web_search": 0.2,
+    "ad": 0.08,
+    "promotion": 0.04,
+    "walk_in": 0.08,
+    "unknown": 0.1,
+    "note": "How patients found the office, as the front desk records it at the first call. Referred patients name an earlier patient from another household. Shares are assumptions until the pilot's own records"
+  }
+}

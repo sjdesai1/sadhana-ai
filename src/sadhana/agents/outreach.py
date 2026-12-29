@@ -28,7 +28,7 @@ from sadhana.config import settings as app_settings
 from sadhana.data.queries import CURRENT_PLAN, current_plan, not_back, office_fees
 from sadhana.data.schema import messages, outreach_targets
 from sadhana.messaging.policy import Policy
-from sadhana.messaging.templates import language_code, render
+from sadhana.messaging.templates import language_code, referral_marks, render
 from sadhana.optimizer import reminders
 from sadhana.practice import gaps
 
@@ -161,6 +161,38 @@ class OutreachAgent:
         # new patients who never came back: the first visit 60 to 180 days ago, nothing since, nothing booked
         nr = json.loads((app_settings.configs_dir / "new_return.json").read_text())
         self.new_return = not_back(conn, today, nr["after_days"], nr["until_days"]) if nr["enabled"] else []
+        # lab work back with no visit booked to place it, oldest first
+        self.lab_cfg = json.loads((app_settings.configs_dir / "lab_cases.json").read_text())
+        self.lab_ready = (
+            q(
+                "SELECT l.case_id, l.patient_id, l.plan_id, l.code FROM lab_cases l "
+                "JOIN treatment_plan t ON t.plan_id = l.plan_id JOIN patient_status s ON s.patient_id = l.patient_id "
+                "WHERE l.received_on <= :b AND l.seated_on IS NULL AND t.status = 'accepted' "
+                "AND s.status NOT IN ('archived', 'deceased') AND NOT EXISTS (SELECT 1 FROM appointments a "
+                "WHERE a.patient_id = l.patient_id AND a.status = 'scheduled' AND a.date >= :t "
+                "AND (' ' || coalesce(a.codes, '') || ' ') LIKE '% ' || l.code || ' %') "
+                "ORDER BY l.received_on, l.case_id",
+                b=today - timedelta(days=self.lab_cfg["back_days"]),
+                t=today,
+            )
+            if self.lab_cfg["enabled"]
+            else pd.DataFrame()
+        )
+        # the family's own balance, partly over 30 days old, never on a payment plan; largest first
+        self.balance_cfg = json.loads((app_settings.configs_dir / "balance_reminders.json").read_text())
+        self.balances = (
+            q(
+                "SELECT b.guarantor_id FROM balances b LEFT JOIN patient_status s ON s.patient_id = b.guarantor_id "
+                "WHERE NOT coalesce(b.on_payment_plan, false) AND coalesce(s.status, '') <> 'deceased' "
+                "AND b.balance - coalesce(b.insurance_pending, 0) >= :m "
+                "AND coalesce(b.days_31_60, 0) + coalesce(b.days_61_90, 0) + coalesce(b.over_90, 0) > 0 "
+                "ORDER BY b.balance - coalesce(b.insurance_pending, 0) DESC, b.guarantor_id",
+                m=self.balance_cfg["min_balance"],
+            )
+            if self.balance_cfg["enabled"]
+            else pd.DataFrame()
+        )
+        self.referral_cfg = json.loads((app_settings.configs_dir / "referrals.json").read_text())
         self.review_cfg = json.loads((app_settings.configs_dir / "reviews.json").read_text())
         self.first_day = None
         self.uplift = uplift.trusted_scores(conn)
@@ -236,6 +268,20 @@ class OutreachAgent:
                 if r.date > day:
                     add(r.patient_id, "slot_offer", "treatment" if r.plan_id else "recall", f"slot{r.id}", r.code)
         limit = self.s["daily_limit"]
+        if len(self.lab_ready) and limit.get("lab_ready", 0):  # lab work waiting to be placed: asked once per case
+            asked = {
+                p for (p,) in self.conn.execute(
+                    text("SELECT ref_id FROM outreach_targets WHERE lift_group = 'lab_ready'"))
+            }  # fmt: skip
+            n = 0
+            for r in self.lab_ready.itertuples():
+                if n >= limit["lab_ready"]:
+                    break
+                if r.plan_id in asked:
+                    continue
+                before = len(out)
+                add(r.patient_id, "lab_ready", "lab_ready", r.plan_id, r.code)
+                n += len(out) - before
         n = 0
         for r in self.new_year.itertuples() if len(self.new_year) else []:  # their new plan year has started
             if n >= limit["treatment"]:
@@ -295,6 +341,21 @@ class OutreachAgent:
                     continue
                 before = len(out)
                 add(pid, "new_return", "new_return", f"newreturn-{pid}")
+                n += len(out) - before
+        if len(self.balances) and limit.get("balance", 0):  # one reminder per guarantor every 90 days at most
+            asked = {
+                p for (p,) in self.conn.execute(
+                    text("SELECT patient_id FROM outreach_targets WHERE lift_group = 'balance' AND targeted_on > :d"),
+                    {"d": day - timedelta(days=self.balance_cfg["once_per_days"])})
+            }  # fmt: skip
+            n = 0
+            for r in self.balances.itertuples():
+                if n >= limit["balance"]:
+                    break
+                if r.guarantor_id in asked:
+                    continue
+                before = len(out)
+                add(r.guarantor_id, "balance", "balance", f"balance-{r.guarantor_id}")
                 n += len(out) - before
         return out
 
@@ -363,19 +424,33 @@ class OutreachAgent:
         share = self.s["holdout_share"]
         approver = self.s["approval_needed"]["cosmetic"]
         sent_rows, target_rows = [], []
+        # the same words never go to the same person twice in a week (two children's reminders to one parent)
+        recent_bodies = {
+            (c, b)
+            for c, b in self.conn.execute(
+                text("SELECT contact_id, body FROM messages WHERE sent_on > :d AND sent_on <= :t"),
+                {"d": day - timedelta(days=self.s["duplicate_days"]), "t": day},
+            )
+        }
         for t in targets:
             if in_holdout(office_id, t.patient_id, t.lift_group, share):
                 t.arm, t.status, t.reason = "holdout", "held_out", "holdout group"
             else:
-                t.contact_id, d = policy.decide(t.patient_id, t.purpose, day, t.code, self._cosmetic(t))
+                # lab work is already made and accepted: placing it is never a cosmetic offer
+                cosmetic = self._cosmetic(t) and t.purpose != "lab_ready"
+                t.contact_id, d = policy.decide(t.patient_id, t.purpose, day, t.code, cosmetic)
                 t.status, t.reason, t.channel = d.status, d.reason, d.channel
-                if d.status == "messaged" and self._cosmetic(t):
+                row = self.message_row(t, d.channel, day) if d.status == "messaged" and not cosmetic else None
+                if row and (t.contact_id, row["body"]) in recent_bodies:
+                    t.status, t.reason, row = "blocked", "the same message went to this contact this week", None
+                if d.status == "messaged" and cosmetic:
                     t.status, t.reason = "needs_approval", f"cosmetic follow-up waits for the {approver}"
                     desk.add(self.conn, office_id, self.s, "approval", t.patient_id,
                              "Approve cosmetic follow-up text", day, t.contact_id, t.target_id, approver)  # fmt: skip
-                elif d.status == "messaged":
+                elif row:
                     policy.remember(t.contact_id, day)
-                    sent_rows.append(self.message_row(t, d.channel, day))
+                    recent_bodies.add((t.contact_id, row["body"]))
+                    sent_rows.append(row)
                 elif d.status == "desk_call":
                     desk.add(self.conn, office_id, self.s, "call", t.patient_id,
                              f"Call about {t.purpose.replace('_', ' ')} (no text or email consent)", day,
@@ -400,6 +475,7 @@ class OutreachAgent:
         if sent_rows:
             self.conn.execute(insert(messages), sent_rows)
         self._review_requests(day, policy)
+        self._referral_requests(day, policy)
         self._day_before_calls(day)
         return targets
 
@@ -456,6 +532,8 @@ class OutreachAgent:
             )
         }
         name = self.office.get("name", "your dental office")
+        visits = dict(self.conn.execute(text("SELECT patient_id, completed_visits FROM patient_status")).all())
+        rcfg = self.referral_cfg
         rows = []
         for pid, appt in seen:
             if pid not in self.patients:
@@ -466,7 +544,13 @@ class OutreachAgent:
             asked.add(contact)
             policy.remember(contact, day)
             lang = self.patients[contact].get("language")
-            body = render("review", lang, d.channel, office=name, link=url,
+            # established patients who agreed to hear from the office get the referral line in the same text
+            referral = (
+                rcfg["enabled"]
+                and (visits.get(pid) or 0) >= rcfg["min_visits"]
+                and bool(self.patients[contact].get("marketing_consent"))
+            )
+            body = render("review", lang, d.channel, office=name, link=url, referral=referral,
                           unsubscribe=f"https://example.invalid/u/{contact}")  # fmt: skip
             rows.append(
                 {
@@ -485,6 +569,61 @@ class OutreachAgent:
                     "status": "sent",
                 }
             )
+        if rows:
+            self.conn.execute(insert(messages), rows)
+
+    def _referral_requests(self, day: date, policy: Policy) -> None:
+        """A thank-you and a referral ask after a completed visit, for established patients (at least min_visits
+        kept), when the review request (which carries the same line) went out more than 90 days ago or the office has
+        no review link. Only to contacts who agreed to hear from the office beyond care (it promotes the office),
+        never with an incentive, never as a call, at most once a year per contact."""
+        cfg = self.referral_cfg
+        if not cfg["enabled"]:
+            return
+        seen = self.conn.execute(
+            text(
+                "SELECT DISTINCT ON (a.patient_id) a.patient_id, a.appt_id FROM appointments a "
+                "JOIN patient_status s USING (patient_id) WHERE a.status = 'completed' AND a.date >= :a "
+                "AND a.date < :d AND s.completed_visits >= :n ORDER BY a.patient_id, a.date DESC, a.appt_id"
+            ),
+            {"a": day - timedelta(days=cfg["within_days"]), "d": day, "n": cfg["min_visits"]},
+        ).all()
+        recent: dict[str, set[str]] = {"referral": set(), "review": set()}
+        for kind, c in self.conn.execute(
+            text(
+                "SELECT CASE WHEN kind = 'review' AND sent_on > :v THEN 'review' ELSE 'referral' END, contact_id "
+                "FROM messages WHERE (kind = 'referral' AND sent_on > :r) OR (kind = 'review' AND sent_on > :v) "
+                "OR (kind = 'review' AND sent_on > :r AND body LIKE ANY(:marks))"
+            ),
+            {
+                "r": day - timedelta(days=cfg["once_per_days"]),
+                "v": day - timedelta(days=cfg["apart_from_review_days"]),
+                "marks": referral_marks(),
+            },
+        ):  # a review that carried the referral line counts as this year's ask
+            recent[kind].add(c)
+        name = self.office.get("name", "your dental office")
+        rows = []
+        for pid, appt in seen:
+            if pid not in self.patients:
+                continue
+            contact, d = policy.decide(pid, "referral", day)
+            if contact in recent["referral"] or contact in recent["review"] or d.status != "messaged":
+                continue
+            if not self.patients[contact].get("marketing_consent"):
+                continue
+            recent["referral"].add(contact)
+            policy.remember(contact, day)
+            lang = self.patients[contact].get("language")
+            body = render("referral", lang, d.channel, office=name, unsubscribe=f"https://example.invalid/u/{contact}")
+            rows.append(
+                {
+                    "office_id": self.office["office_id"], "message_id": f"m-referral-{appt}", "target_id": None,
+                    "kind": "referral", "ref_id": appt, "patient_id": pid, "contact_id": contact,
+                    "channel": d.channel, "language": lang, "body": body, "sent_on": day,
+                    "sent_at": time.fromisoformat(self.s["send_at"]), "status": "sent",
+                }
+            )  # fmt: skip
         if rows:
             self.conn.execute(insert(messages), rows)
 
@@ -543,7 +682,17 @@ def approve(conn: Connection, office: Row, settings: Row, task_id: int, day: dat
         conn.execute(text("UPDATE outreach_targets SET status = 'blocked', reason = :r WHERE target_id = :t"),
                      {"r": d.reason, "t": t.target_id})  # fmt: skip
         return {"sent": False, "reason": d.reason}
-    conn.execute(insert(messages), [agent.message_row(t, d.channel, day)])
+    row = agent.message_row(t, d.channel, day)
+    same = conn.execute(
+        text("SELECT 1 FROM messages WHERE contact_id = :c AND body = :b AND sent_on > :d AND sent_on <= :t LIMIT 1"),
+        {"c": t.contact_id, "b": row["body"], "d": day - timedelta(days=settings["duplicate_days"]), "t": day},
+    ).first()
+    if same:  # an approved message is held like any other if its words already went out this week
+        reason = "the same message went to this contact this week"
+        conn.execute(text("UPDATE outreach_targets SET status = 'blocked', reason = :r WHERE target_id = :t"),
+                     {"r": reason, "t": t.target_id})  # fmt: skip
+        return {"sent": False, "reason": reason}
+    conn.execute(insert(messages), [row])
     conn.execute(text("UPDATE outreach_targets SET status = 'messaged', reason = 'approved' WHERE target_id = :t"),
                  {"t": t.target_id})  # fmt: skip
     return {"sent": True, "channel": d.channel}

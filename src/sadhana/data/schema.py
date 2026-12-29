@@ -271,6 +271,29 @@ balances = Table(
     Column("on_payment_plan", Boolean),
 )
 
+lab_cases = Table(  # work sent to a dental lab: when it went, when it came back, when it was placed
+    "lab_cases",
+    metadata,
+    _office(),
+    Column("case_id", String(16), primary_key=True),
+    Column("patient_id", String(16), nullable=False, index=True),
+    Column("plan_id", String(16)),
+    Column("code", String(8)),
+    Column("sent_on", Date),
+    Column("due_on", Date),
+    Column("received_on", Date),
+    Column("seated_on", Date),
+)
+
+referrals = Table(  # how each patient found the office, and who referred them when a patient did
+    "referrals",
+    metadata,
+    _office(),
+    Column("patient_id", String(16), primary_key=True),
+    Column("source", String(32)),
+    Column("referred_by", String(16)),
+)
+
 scores = Table(  # written by the nightly models, not by the sync
     "scores",
     metadata,
@@ -816,4 +839,6 @@ OFFICE_TABLES = [
     payments,
     benefits,
     balances,
+    lab_cases,
+    referrals,
 ]

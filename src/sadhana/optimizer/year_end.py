@@ -158,8 +158,8 @@ def benefit_notes(conn: Connection, today: date, fees: dict[str, float], cfg: Ro
         remaining, reset = left[pid]
         last = (reset - timedelta(days=1)).strftime("%b %-d")
         note = (
-            f"${remaining:,.0f} of insurance left this plan year (resets after {last}); {len(items)} diagnosed "
-            f"item{plural} not booked ({', '.join(items[:4])}), about ${value:,.0f}"
+            f"about ${remaining:,.0f} of insurance left this plan year, estimated (resets after {last}); "
+            f"{len(items)} diagnosed item{plural} not booked ({', '.join(items[:4])}), about ${value:,.0f}"
         )
         rows.append(
             {"appt_id": appt_id, "date": d, "patient_id": pid, "remaining": remaining, "open_items": len(items),

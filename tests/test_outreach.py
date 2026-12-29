@@ -275,3 +275,108 @@ def test_new_patient_chances_and_kept_chance() -> None:
     assert responses.chances({**t, "left_on": "2026-05-01"}, "new_return", "new_return", "sms", cfg) == (0.0, 0.0)
     assert responses.kept_chance(t, cfg) == pytest.approx(1 - 0.1 - 0.1 * 0.5)
     assert responses.kept_chance({**t, "no_show_rate": 0.9, "late_cancel_rate": 0.5}, cfg) == pytest.approx(0.1)
+
+
+def test_lab_work_ready_is_asked_once_per_case(engine, pilot) -> None:
+    """Lab work back at least two days with no visit booked to place it: one text per case, its own holdout, and
+    never held up as a cosmetic offer (the patient already said yes and the work is made)."""
+    from sadhana.messaging.templates import TEMPLATES
+
+    with office_session(engine, OFFICE) as conn:
+        rows = conn.execute(
+            text(
+                "SELECT t.ref_id, t.arm, t.status, m.body, l.received_on, l.seated_on FROM outreach_targets t "
+                "LEFT JOIN messages m USING (target_id) JOIN lab_cases l ON l.plan_id = t.ref_id "
+                "WHERE t.lift_group = 'lab_ready'"
+            )
+        ).all()
+    assert rows, "the group office has lab work back and not placed"
+    refs = [r[0] for r in rows]
+    assert len(refs) == len(set(refs))
+    assert all(r[4] is not None and (SIM_TODAY - r[4]).days >= 2 and r[5] is None for r in rows)
+    assert all(r[2] != "needs_approval" for r in rows)
+    opening = TEMPLATES["lab_ready"]["en"].split("{office}")[1][:30]
+    spanish = TEMPLATES["lab_ready"]["es"].split("{office}")[1][:30]
+    bodies = [r[3] for r in rows if r[3]]
+    assert bodies and all(opening in b or spanish in b for b in bodies)
+    assert all(r[3] is None for r in rows if r[1] == "holdout")
+
+
+def test_balance_reminders_carry_no_amount_and_go_to_the_family(engine, pilot) -> None:
+    with office_session(engine, OFFICE) as conn:
+        rows = conn.execute(
+            text(
+                "SELECT t.patient_id, t.arm, m.body, b.balance - coalesce(b.insurance_pending, 0), "
+                "coalesce(b.on_payment_plan, false) FROM outreach_targets t LEFT JOIN messages m USING (target_id) "
+                "JOIN balances b ON b.guarantor_id = t.patient_id WHERE t.lift_group = 'balance'"
+            )
+        ).all()
+    assert rows, "the group office has families with balances over 30 days"
+    pids = [r[0] for r in rows]
+    assert len(pids) == len(set(pids))  # at most once in 90 days
+    assert all(float(r[3]) >= 50 and not r[4] for r in rows)
+    bodies = [r[2] for r in rows if r[2]]
+    # the message itself, before the opt-out line (an email's unsubscribe link is required, not a payment link)
+    words = [b.split("Reply STOP")[0].split("Responda STOP")[0].split("\n\n")[0] for b in bodies]
+    assert bodies and not any("$" in w or "http" in w for w in words)
+    assert all(r[2] is None for r in rows if r[1] == "holdout")
+
+
+def test_referral_asks_only_to_established_patients_with_consent(engine, pilot) -> None:
+    """The referral line rides on the review request for established patients who agreed to hear from the office;
+    on its own later only. Never with an incentive, never twice a year to one contact."""
+    from sadhana.messaging.templates import referral_marks
+
+    with office_session(engine, OFFICE) as conn:
+        asks = conn.execute(
+            text(
+                "SELECT m.contact_id, m.kind, c.marketing_consent, s.completed_visits, m.body FROM messages m "
+                "JOIN patients c ON c.patient_id = m.contact_id JOIN patient_status s ON s.patient_id = m.patient_id "
+                "WHERE m.kind = 'referral' OR (m.kind = 'review' AND m.body LIKE ANY(:marks))"
+            ),
+            {"marks": referral_marks()},
+        ).all()
+        plain = conn.execute(
+            text(
+                "SELECT count(*) FROM messages m JOIN patients c ON c.patient_id = m.contact_id "
+                "JOIN patient_status s ON s.patient_id = m.patient_id WHERE m.kind = 'review' "
+                "AND NOT m.body LIKE ANY(:marks) AND c.marketing_consent AND s.completed_visits >= 3"
+            ),
+            {"marks": referral_marks()},
+        ).scalar()
+    assert asks, "established patients seen before the pilot who agreed to hear from the office are asked"
+    assert all(r[2] and r[3] >= 3 for r in asks)
+    contacts = [r[0] for r in asks]
+    assert len(contacts) == len(set(contacts))  # once a year per contact
+    assert plain == 0  # every established, consenting patient's review request carried it
+    for word in ("$", "gift", "discount", "free", "reward", "regalo", "descuento", "gratis"):
+        assert not any(word in r[4].lower() for r in asks), word
+
+
+def test_the_same_message_never_goes_to_the_same_person_twice_in_a_week(engine, pilot) -> None:
+    with office_session(engine, OFFICE) as conn:
+        dupes = conn.execute(
+            text(
+                "SELECT count(*) FROM messages a JOIN messages b ON a.contact_id = b.contact_id AND a.body = b.body "
+                "AND a.message_id < b.message_id AND abs(b.sent_on - a.sent_on) < 7 "
+                "WHERE a.kind IN ('outreach', 'review', 'referral') AND b.kind IN ('outreach', 'review', 'referral')"
+            )
+        ).scalar()
+        held = conn.execute(
+            text(
+                "SELECT count(*) FROM outreach_targets WHERE reason = 'the same message went to this contact this week'"
+            )
+        ).scalar()
+    assert dupes == 0
+    assert held >= 0  # how many were held is reported; none slipped through
+
+
+def test_lab_and_balance_chances() -> None:
+    cfg = responses.load_settings(settings.configs_dir)
+    t = {"recall_compliance": 0.6, "text_responsiveness": 0.5, "trust_baseline": 0.5, "no_show_rate": 0.1,
+         "late_cancel_rate": 0.1, "price_sensitivity": 0.5}  # fmt: skip
+    for group in ("lab_ready", "balance"):
+        base, p = responses.chances(t, group, group, "sms", cfg, "established")
+        assert 0 < base < p < 1, group
+        assert responses.chances(t, group, group, "", cfg, "established") == (base, base)
+    assert responses.chances({**t, "left_on": "2026-05-01"}, "lab_ready", "lab_ready", "sms", cfg) == (0.0, 0.0)

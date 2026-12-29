@@ -29,6 +29,28 @@ TEMPLATES: dict[str, dict[str, str]] = {
         "es": "Hola, le escribe {office}. Gracias de nuevo por elegirnos para su primera visita. Nos gustaría verle "
         "de nuevo: responda SÍ y le buscamos una cita para su próxima visita.",
     },
+    "lab_ready": {
+        "en": "Hi, this is {office}. Your dental work is back from the lab and ready to be placed. "
+        "Reply YES and we'll find a time.",
+        "es": "Hola, le escribe {office}. Su trabajo dental ya llegó del laboratorio y está listo para colocarlo. "
+        "Responda SÍ y le buscamos una cita.",
+    },
+    "balance": {
+        "en": "Hi, this is {office}. There is a balance on your account with us. Reply or call the office and we'll "
+        "help you settle it or set up a payment plan.",
+        "es": "Hola, le escribe {office}. Tiene un saldo pendiente en su cuenta con nosotros. Responda o llame a la "
+        "oficina y le ayudamos a pagarlo o a hacer un plan de pagos.",
+    },
+    "referral": {
+        "en": "Thank you for being a patient of {office}. If you know anyone looking for a dentist, we'd be glad to "
+        "see them: they can mention your name when they call.",
+        "es": "Gracias por ser paciente de {office}. Si conoce a alguien que busca dentista, con gusto le atendemos: "
+        "puede mencionar su nombre cuando llame.",
+    },
+    "referral_note": {
+        "en": " If you know anyone looking for a dentist, they can mention your name when they call.",
+        "es": " Si conoce a alguien que busca dentista, puede mencionar su nombre cuando llame.",
+    },
     "review": {
         "en": "Thank you for visiting {office}. If you have a minute, a Google review helps others find us: {link}",
         "es": "Gracias por visitar {office}. Si tiene un minuto, una reseña en Google ayuda a otros a encontrarnos: "
@@ -201,6 +223,11 @@ def plan_last_day(reset: date | None, code: str) -> str:
     return last.strftime("%b %-d")
 
 
+def referral_marks() -> list[str]:
+    """Words that mark a message as carrying the referral ask, in every language (a review request can carry it)."""
+    return [f"%{v.strip()[:40]}%" for v in TEMPLATES["referral_note"].values()]
+
+
 def render(key: str, language: str | None, channel: str = "sms", **fields: Any) -> str:
     """The message for one purpose in the patient's language, with the opt-out line for the channel."""
     code = language_code(language)
@@ -215,6 +242,8 @@ def render(key: str, language: str | None, channel: str = "sms", **fields: Any) 
         body += TEMPLATES["wait_offer"][code]
     if fields.get("new_benefits") and key == "treatment":
         body += TEMPLATES["new_benefits_note"][code]
+    if fields.get("referral") and key == "review":
+        body += TEMPLATES["referral_note"][code]
     if key in REPLIES:
         return body
     if channel == "sms":
