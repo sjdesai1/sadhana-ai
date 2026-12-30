@@ -205,7 +205,7 @@ def find(
             if pr["charted_stage"] in gd["stages"] and not pr["maintenance"] and not srp_open and not recent:
                 add(gd["codes"][0], kind="care_due",
                     label=f"gum disease charted ({pr['charted_stage'].replace('_', ' ')}), no deep cleaning in "
-                    f"{gd['within_months'] // 12} years: for the dentist to diagnose")  # fmt: skip
+                    f"{gd['within_months'] // 12} years (the dentist decides)")  # fmt: skip
             if pr["charted_stage"] in la["stages"] and pr["maintenance"] and pr["bleeding"] and due(pid, la["code"]):
                 add(la["code"])
 

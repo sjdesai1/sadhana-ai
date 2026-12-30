@@ -94,7 +94,8 @@ with simulated history in place of their practice software's.
 
 - Each run starts from a fresh simulation, so a run takes a few minutes per office (the scorecard runs the same
   steps for 16 offices in about ten)
-- The pages are files on disk; serving them from the app, and the walkthrough for a dentist, are part 2
+- The pages are files on disk; the walkthrough and `make demo-serve` (localhost only) came in part 2
+  (docs/41_m38_demo_walkthrough.md)
 - The pilot's real holdout results come in over 90 days, so a month's figure firms up three months after it; how
   the report shows a month still in progress is part of pilot readiness
 - The small-office known limits (STATUS) apply to the small demo office: its missed-visit ranking and forecast are

@@ -389,6 +389,13 @@ def _vs(now: float | None, usual: float | None, money: bool = True) -> str:
     return f"{shown} (usual {f'${usual:,.0f}' if money else f'{usual:.0%}'})"
 
 
+def _pct_vs(now: float | None, usual: float | None) -> str:
+    """8%, usual 10%: one pair of brackets, never two."""
+    if now is None:
+        return "n/a"
+    return f"{now:.0%}, usual {usual:.0%}" if usual else f"{now:.0%}"
+
+
 def render(d: Row, office_name: str) -> str:
     """The digest as a page that reads well in an email."""
     from html import escape
@@ -402,12 +409,12 @@ def render(d: Row, office_name: str) -> str:
              + ("".join(f"<li>{escape(a)}</li>" for a in d["actions"]) or "<li>Nothing needs attention this week.</li>")
              + "</ul>"]  # fmt: skip
     if w:
-        missed = f"{w['visits']}, {w['missed']} ({_vs(w['missed_rate'], w['usual_missed_rate'], False)})"
-        prebook = f"{w['prebooked']} of {w['cleanings']} ({_vs(w['prebook_rate'], w['prebook_rate_4_weeks'], False)})"
+        missed = f"{w['missed']} of {w['visits']} ({_pct_vs(w['missed_rate'], w['usual_missed_rate'])})"
+        prebook = f"{w['prebooked']} of {w['cleanings']} ({_pct_vs(w['prebook_rate'], w['prebook_rate_4_weeks'])})"
         parts.append(table(f"The office, {w['start']:%b %-d} to {w['end']:%b %-d}", [
             ("Production", _vs(w["production"], w["usual_production"])),
             ("Collections", _vs(w["collected"], w["usual_collected"])),
-            ("Visits due, missed", missed),
+            ("Visits missed", missed),
             ("New patients", str(w["new_patients"])),
             ("Cleanings with the next visit booked", prebook),
         ]))  # fmt: skip

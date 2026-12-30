@@ -156,7 +156,11 @@ class ReplyDesk:
         )  # fmt: skip
 
     def _offer_times(self, contact: str, patient: str, visit: Row, plan_id: str, key: str) -> tuple[str, Row]:
-        opts = self.sched.openings(patient, visit, self.s["booking_options"], self.day + timedelta(days=1), plan_id)
+        n = self.s["booking_options"]
+        opts = self.sched.openings(patient, visit, n + 1, self.day + timedelta(days=1), plan_id)
+        if visit.get("not"):  # a reschedule: the time the patient is moving away from is not an option
+            opts = [o for o in opts if (str(o["date"]), _hhmm(o["start"])) != visit["not"]]
+        opts = opts[:n]
         if not opts:
             desk.add(self.conn, self.office["office_id"], self.s, "call", patient,
                      "Patient wants to book; no openings to offer by text", self.day, contact)  # fmt: skip
@@ -348,7 +352,13 @@ class ReplyDesk:
                                    self.day)  # fmt: skip
             self.counts["refill_offers"] = self.counts.get("refill_offers", 0) + len(offered)
             same_column = {p["id"] for p in self.sched.cal.columns[slot["column"]]}
-            visit = {"code": slot["code"], "minutes": slot["minutes"], "column": slot["column"], "allowed": same_column}
+            visit = {
+                "code": slot["code"],
+                "minutes": slot["minutes"],
+                "column": slot["column"],
+                "allowed": same_column,
+                "not": (str(slot["date"]), str(slot["start"])[:5]),
+            }  # never offer back the time they are leaving
             return self._offer_times(contact, patient, visit, "", "reschedule_times")
         if (
             what == "accept"

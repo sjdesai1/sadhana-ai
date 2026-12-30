@@ -63,11 +63,14 @@ def _money(v: float) -> str:
     return f"${v:,.0f}"
 
 
-def start_page(run: DemoRun, report: Row | None, links: dict[str, str]) -> str:
+def start_page(
+    run: DemoRun, report: Row | None, links: dict[str, str], walkthrough: str | None = None, texts: str | None = None
+) -> str:
     """The demo's start page: the headline from the monthly report, then a link to each page and how it was made.
 
     `links` maps a page title from PAGES to a path relative to the start page; a page missing from it is shown as
-    not made, never as an empty link."""
+    not made, never as an empty link. `walkthrough` and `texts` link the walkthrough for showing the demo and the
+    example text threads, when they were made."""
     name = escape(run.office_name)
     if report:
         low, high = report["recovered_range"]
@@ -84,7 +87,16 @@ def start_page(run: DemoRun, report: Row | None, links: dict[str, str]) -> str:
         )
     else:
         hero = "<p class=flag>The monthly report was not made, so there are no headline numbers yet.</p>"
+    lead = (
+        f'<p><a href="{escape(walkthrough)}"><b>Start with the walkthrough</b></a>: the order to show the pages in '
+        "and what to say at each.</p>"
+        if walkthrough
+        else ""
+    )
     rows = []
+    if texts:
+        rows.append(f'<tr><td><a href="{escape(texts)}">What patients got</a></td><td>Real text threads from this '
+                    "run, one of each kind</td></tr>")  # fmt: skip
     for title, _folder, what in PAGES:
         href = links.get(title)
         cell = (
@@ -101,7 +113,7 @@ def start_page(run: DemoRun, report: Row | None, links: dict[str, str]) -> str:
     return (
         f"<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport "
         f'content="width=device-width,initial-scale=1"><title>{name} demo</title><style>{CSS}</style></head><body>'
-        f"<main><h1>{name}</h1><p class=muted>Sadhana demo</p>{hero}<h2>Pages</h2><table>{''.join(rows)}</table>"
+        f"<main><h1>{name}</h1><p class=muted>Sadhana demo</p>{hero}{lead}<h2>Pages</h2><table>{''.join(rows)}</table>"
         f"<h2>How it was made</h2><table><tr><th>#</th><th>Step</th><th>Result</th></tr>{steps}</table></main>"
         f"</body></html>"
     )

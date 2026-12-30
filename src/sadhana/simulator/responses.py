@@ -26,6 +26,7 @@ from sadhana.agents.outreach import approve
 from sadhana.agents.replies import ReplyDesk
 from sadhana.config import settings
 from sadhana.data.schema import outreach_results
+from sadhana.messaging.templates import language_code
 
 Row = dict[str, Any]
 
@@ -152,6 +153,7 @@ def respond(
         agent = ReplyDesk(conn, office, msg_settings, day)
     agent.new_day(day)
     before = dict(agent.counts)
+    langs = dict(conn.execute(text("SELECT patient_id, language FROM patients")).all())  # replies in their language
     targets = (
         conn.execute(
             text(
@@ -207,7 +209,8 @@ def respond(
             }
         )
         if own:
-            stops += _answer_later(agent, r, t, truth, cfg, success, recent, later, pick_if_offered)
+            stops += _answer_later(agent, r, t, truth, cfg, success, recent, later, pick_if_offered,
+                                   words(langs.get(r["contact_id"])))  # fmt: skip
             continue
         if r["channel"] not in ("sms", "email"):
             continue
@@ -231,16 +234,18 @@ def respond(
         if r["channel"] != "sms" or rng.random() >= contact["text_responsiveness"]:
             continue
         if success:
-            agent.receive(contact_id, "sms", "C" if r["purpose"] == "confirm" else rng.choice(["Yes", "yes", "Sure"]))
+            w = words(langs.get(contact_id))
+            agent.receive(contact_id, "sms", "C" if r["purpose"] == "confirm" else rng.choice(w["yes"]))
             pick_if_offered(contact_id)
         elif r["purpose"] == "confirm" and rng.random() < cfg["confirm_then_miss"]:
             agent.receive(contact_id, "sms", "C")  # confirms, then does not come anyway
         elif r["purpose"] == "confirm" and rng.random() < cfg["reschedule_share"]:
-            agent.receive(contact_id, "sms", rng.choice(["R", "Can I do another day instead?"]))
+            agent.receive(contact_id, "sms", rng.choice(words(langs.get(contact_id))["other_day"]))
             pick_if_offered(contact_id)
         elif rng.random() < cfg["reply_when_not_booking"]:
             question = rng.random() < cfg["question_share"]
-            body = rng.choice(QUESTIONS) if question else rng.choice(["Not right now, thanks", "No thanks"])
+            w = words(langs.get(contact_id))
+            body = rng.choice(w["questions"]) if question else rng.choice(w["no"])
             agent.receive(contact_id, "sms", body)
     if rows:
         conn.execute(insert(outreach_results), rows)
@@ -258,7 +263,7 @@ def respond(
             agent.receive(contact_id, channel, "STOP" if channel == "sms" else "unsubscribe")
             stops += 1
         elif channel == "sms" and rng.random() < cfg["review_reply"]:
-            agent.receive(contact_id, "sms", rng.choice(["Thanks!", "Will do", "Thank you, great visit"]))
+            agent.receive(contact_id, "sms", rng.choice(words(langs.get(contact_id))["thanks"]))
 
     # patients whose visit the office had to move pick one of the two new times
     for contact_id, channel in conn.execute(
@@ -303,7 +308,7 @@ def respond(
         else:
             _, p = chances(t, "slot_offer", "treatment" if plan_id else "recall", channel, cfg)
         if rng.random() < p and rng.random() < truth.get(contact_id, t)["text_responsiveness"]:
-            agent.receive(contact_id, "sms", "Yes")
+            agent.receive(contact_id, "sms", words(langs.get(contact_id))["yes"][0])
             pick_if_offered(contact_id)
     today = {k: v - before.get(k, 0) for k, v in agent.counts.items() if v - before.get(k, 0)}
     return {"results": len(rows), "opt_outs": stops, **today}
@@ -311,12 +316,13 @@ def respond(
 
 def _answer_later(
     agent: ReplyDesk, r: Any, t: Row, truth: dict[str, Row], cfg: Row, success: bool, recent: dict[str, int],
-    rng: random.Random, pick_if_offered: Any,
+    rng: random.Random, pick_if_offered: Any, w: dict[str, list[str]] | None = None,
 ) -> int:  # fmt: skip
     """Opt-outs and replies for a group added later, from its own stream (the same rules as the rest). 1 if the
     message drew an opt-out."""
     if r["channel"] not in ("sms", "email"):
         return 0
+    w = w or WORDS["en"]
     contact_id = r["contact_id"]
     contact = truth.get(contact_id, t)
     o = cfg["opt_out"]
@@ -331,10 +337,10 @@ def _answer_later(
     if r["channel"] != "sms" or rng.random() >= contact["text_responsiveness"]:
         return 0
     if success:
-        agent.receive(contact_id, "sms", rng.choice(["Yes", "yes", "Sure"]))
+        agent.receive(contact_id, "sms", rng.choice(w["yes"]))
         pick_if_offered(contact_id, rng)
     elif rng.random() < cfg["reply_when_not_booking"]:
-        body = rng.choice(QUESTIONS) if rng.random() < cfg["question_share"] else "No thanks"
+        body = rng.choice(w["questions"]) if rng.random() < cfg["question_share"] else w["no"][1]
         agent.receive(contact_id, "sms", body)
     return 0
 
@@ -345,6 +351,22 @@ QUESTIONS = [
     "Can my daughter come at the same time?",
     "What is this for exactly?",
 ]
+# what patients write back, in their own language; each list keeps the same length in every language so the random
+# draws, and every result, are the same whichever language a patient writes in
+WORDS: dict[str, dict[str, list[str]]] = {
+    "en": {"yes": ["Yes", "yes", "Sure"], "no": ["Not right now, thanks", "No thanks"], "questions": QUESTIONS,
+           "other_day": ["R", "Can I do another day instead?"],
+           "thanks": ["Thanks!", "Will do", "Thank you, great visit"]},
+    "es": {"yes": ["Sí", "sí", "Si"], "no": ["No por ahora, gracias", "No, gracias"],
+           "questions": ["¿Cuánto me cuesta con mi seguro?", "¿Mi seguro cubre esto?",
+                         "¿Puede venir mi hija a la misma hora?", "¿Para qué es esto exactamente?"],
+           "other_day": ["R", "Cambiar a otro día, por favor"],
+           "thanks": ["¡Gracias!", "Claro que sí", "Gracias, muy buena visita"]},
+}  # fmt: skip
+
+
+def words(language: str | None) -> dict[str, list[str]]:
+    return WORDS.get(language_code(language), WORDS["en"])
 
 
 def work_desk(conn: Connection, office: Row, msg_settings: Row, cfg: Row, day: date, seed: int) -> Row:

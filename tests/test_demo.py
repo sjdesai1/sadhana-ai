@@ -53,3 +53,67 @@ def test_start_page_never_links_a_page_that_was_not_made() -> None:
 def test_index_lists_each_office() -> None:
     html = index_page([("group_queens", "Demo Group"), ("solo_small_uws", "Demo Small Practice")])
     assert 'href="group_queens/index.html"' in html and 'href="solo_small_uws/index.html"' in html
+
+
+FULL = {
+    **REPORT,
+    "recovered": [
+        {"source": "Recall outreach", "lift_group": "recall", "extra_bookings": 40, "collected": 10481.0},
+        {"source": "Treatment follow-up", "lift_group": "treatment", "extra_bookings": 19, "collected": 13521.0},
+    ],
+    "funnel": [{"lift_group": "recall", "book_rate": 0.41, "holdout_book_rate": 0.28}],
+    "new_patients": {"first_visit_kept_rate": 0.87, "came_back_rate": 0.72, "not_back_yet": 40, "referred_share": 0.27},
+    "owner": {
+        "payer_mix": {"per_chair_hour": 231.0, "low": [{"payer": "NY Medicaid", "per_chair_hour": 130.0}]},
+        "referred_out": {"items": 72, "fees": 142800.0, "kinds": [{"kind": "implant", "would_take": "a CBCT"}]},
+        "hygiene": {"chair_use": 0.74, "add_hours": False, "extra_hours_week": 0},
+    },
+}
+
+
+def test_walkthrough_quotes_the_report_in_showing_order() -> None:
+    from sadhana.demo.walkthrough import QUESTIONS, stops, walkthrough_page
+
+    links = {t: f"../../{f}/x/page.html" for t, f, _ in PAGES}
+    s = stops(FULL, links, "texts.html")
+    pages = [x["page"] for x in s]
+    assert pages[0] == "Start page" and pages[1] == "What patients got" and pages[-1] == "The price"
+    assert (
+        pages.index("Morning huddle")
+        < pages.index("Weekly digest")
+        < pages.index("Monthly report: where the money came from")
+    )
+    html = walkthrough_page("Demo Solo", FULL, links, "texts.html")
+    for quoted in ("$9,100", "18 times", "treatment follow-up ($13,521)", "41% booked", "28%", "NY Medicaid",
+                   "$130", "$142,800", "a CBCT", "74% full", "$500 a month"):  # fmt: skip
+        assert quoted in html, quoted
+    assert html.count("<dt>") == len(QUESTIONS)
+
+
+def test_walkthrough_skips_pages_that_were_not_made() -> None:
+    from sadhana.demo.walkthrough import stops
+
+    s = stops(None, {}, None)
+    assert [x["page"] for x in s] == ["The price"]
+
+
+def test_start_page_leads_with_the_walkthrough_and_the_texts() -> None:
+    run = DemoRun("solo_small_uws", "Demo Small Practice", [(s.name, "done") for s in STEPS])
+    links = {t: f"../../{f}/solo_small_uws/page.html" for t, f, _ in PAGES}
+    html = start_page(run, REPORT, links, "walkthrough.html", "texts.html")
+    assert "Start with the walkthrough" in html and 'href="texts.html"' in html
+    assert html.count("<a href=") == len(PAGES) + 2
+
+
+def test_texts_page_puts_the_office_left_and_the_patient_right() -> None:
+    from datetime import date
+
+    from sadhana.demo.texts import texts_page
+
+    threads = [{"title": "A cleaning due", "first_name": "Ana", "lines": [
+        {"on": date(2026, 11, 2), "who": "office", "body": "Hi, this is <Office>."},
+        {"on": date(2026, 11, 2), "who": "patient", "body": "Yes"},
+    ]}]  # fmt: skip
+    html = texts_page("Demo", threads)
+    assert "b office" in html and "b patient" in html and "&lt;Office&gt;" in html and "(Ana)" in html
+    assert "No texts were sent" in texts_page("Demo", [])

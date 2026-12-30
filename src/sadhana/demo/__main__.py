@@ -4,7 +4,8 @@ Usage:
     python -m sadhana.demo                     # every demo office
     python -m sadhana.demo solo_small_uws      # one office
 
-Writes outputs/demo/index.html and outputs/demo/<office>/index.html.
+Writes outputs/demo/index.html and, for each office, outputs/demo/<office>/index.html (the start page),
+walkthrough.html (what to show and say) and texts.html (example text threads).
 """
 
 import argparse
@@ -15,7 +16,10 @@ import sys
 from pathlib import Path
 
 from sadhana.config import settings
+from sadhana.data.db import get_engine, office_session
 from sadhana.demo import PAGES, STEPS, DemoRun, Step, index_page, latest_page, start_page
+from sadhana.demo.texts import examples, texts_page
+from sadhana.demo.walkthrough import walkthrough_page
 
 
 def _run(module: str, office_id: str, *args: str) -> bool:
@@ -55,8 +59,18 @@ def write_start_page(run: DemoRun, outputs: Path) -> Path:
         page = latest_page(outputs / folder / run.office_id)
         if page is not None:
             links[title] = os.path.relpath(page, here)
+    # example text threads from the run, then the walkthrough that quotes the report
+    texts_href = None
+    try:
+        with office_session(get_engine(), run.office_id) as conn:
+            threads = examples(conn)
+        (here / "texts.html").write_text(texts_page(run.office_name, threads))
+        texts_href = "texts.html"
+    except Exception as e:  # noqa: BLE001 - the start page still links what was made
+        print(f"{run.office_id}: the example texts were not made ({e})", file=sys.stderr)
+    (here / "walkthrough.html").write_text(walkthrough_page(run.office_name, report, links, texts_href))
     path = here / "index.html"
-    path.write_text(start_page(run, report, links))
+    path.write_text(start_page(run, report, links, "walkthrough.html", texts_href))
     return path
 
 
