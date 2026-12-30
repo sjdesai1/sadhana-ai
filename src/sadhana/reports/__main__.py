@@ -19,6 +19,39 @@ from sadhana.reports.monthly import build_report
 from sadhana.simulator.population import SIM_TODAY
 
 
+def _print_owner(o: dict) -> None:
+    """The owner's section in a few lines: payer mix, referred-out work, hygiene hours, template, sources."""
+    pm = o.get("payer_mix") or {}
+    if pm:
+        low = ", ".join(f"{p['payer']} ${p['per_chair_hour']:,.0f}" for p in pm["low"]) or "none"
+        print(f"  payers: ${pm['per_chair_hour']:,.0f} collected per chair hour on average; under 75% of it: {low}")
+    ref = o.get("referred_out") or {}
+    if ref.get("items"):
+        top = ref["kinds"][0]
+        need = (f"keeping it would take {top['would_take']}" if top["would_take"]
+                else "a provider on staff can do it: referred by choice")  # fmt: skip
+        print(f"  referred out: {ref['items']:,} items, ${ref['fees']:,.0f} in fees a year; most is "
+              f"{top['kind'].replace('_', ' ')} (${top['fees']:,.0f}): {need}")  # fmt: skip
+    h = o.get("hygiene") or {}
+    if h:
+        days = h["first_open_in_days"]
+        wait = ("no opening in four months" if days is None else "first opening tomorrow" if days == 1
+                else f"first opening in {days} days")  # fmt: skip
+        verdict = (f"add about {h['extra_hours_week']} hours a week (about ${h['extra_net_year']:,.0f} a year after "
+                   "pay)" if h["add_hours"] else "no need for more hours yet")  # fmt: skip
+        print(f"  hygiene: {h['chair_use']:.0%} full, {wait}, {h['overdue_unbooked']:,} overdue with nothing booked; "
+              f"{verdict}")  # fmt: skip
+    for m in (o.get("template") or {}).get("moves", []):
+        print(f"  template: {m['column']} runs {m['to_use']:.0%} full on {m['to']} and {m['from_use']:.0%} on "
+              f"{m['from']}: move hours from {m['from']} to {m['to']}")  # fmt: skip
+    srcs = o.get("sources") or []
+    if srcs:
+        print("  new patients by source: " + "; ".join(
+            f"{r['source'].replace('_', ' ')} {r['new_last_year']}"
+            + (f" (${r['first_year_spend']:,.0f} first year)" if r["first_year_spend"] is not None else "")
+            for r in srcs[:5]))  # fmt: skip
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("offices", nargs="*")
@@ -76,6 +109,7 @@ def main() -> None:
             if n["referred_share"] is not None:
                 print(f"  referrals: {n['referred_share']:.0%} of {n['new_last_year']:,} new patients in the last year "
                       f"were referred by a patient; {n['referral_asks']:,} referral asks sent")  # fmt: skip
+        _print_owner(report.owner)
         if report.year_end:
             ye = report.year_end
             print(

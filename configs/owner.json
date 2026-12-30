@@ -1,0 +1,31 @@
+{
+  "note": "The owner's section of the monthly report: facts for decisions the owner makes (which plans to take, what to keep in house, when to add hygiene hours, how the week is laid out, where new patients come from). Facts and what they are worth, never a verdict: a low-paying plan can still bring patients the office wants",
+  "window_days": 365,
+  "payer_mix": {
+    "low_vs_average": 0.75,
+    "min_share": 0.03,
+    "note": "A plan is called out when its collections per chair hour are under 75% of the office's average and it has at least 3% of the office's chair time"
+  },
+  "hygiene": {
+    "window_days": 90,
+    "full": 0.9,
+    "wait_days": 21,
+    "overdue_after_days": 210,
+    "visit_hours": 1.0,
+    "book_share": 0.4,
+    "book_share_note": "About 4 in 10 overdue patients book when outreach asks (the funnel's cleaning-due line); only they fill new hours",
+    "spread_weeks": 26,
+    "max_extra_hours_week": 16,
+    "note": "Add hygiene hours when the hygiene schedule ran 90% full or more, or the first open hour is 3 weeks out or more, and the overdue patients with nothing booked who would book when asked fill the new hours: their visits spread over six months, at most 16 hours a week"
+  },
+  "template": {
+    "window_days": 90,
+    "full": 0.9,
+    "empty": 0.7,
+    "note": "A weekday whose column runs 90% full or more next to one at 70% or less: hours could move from the empty day to the full one"
+  },
+  "sources": {
+    "min_patients": 5,
+    "note": "First-year spend: what new patients first seen 12 to 24 months ago paid in their first year (a full year for each). Shown for sources with at least 5 such patients"
+  }
+}

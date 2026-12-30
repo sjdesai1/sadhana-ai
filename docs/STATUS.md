@@ -141,9 +141,9 @@ flagged against not flagged):
    lab work back with no visit booked (text, huddle and digest lines), balance reminders (no amount, no link), the referral line on established
    patients' review requests with who referred each new patient, no identical text twice in a week, and
    benefits labeled as estimates
-5. Owner report: payer mix review, work referred out, when to add hygiene hours, schedule template advice,
-   new patients by source (ads, promotions, referrals, insurance directory, walk-ins: how many, how many came
-   back, first-year spend; from the practice software's referral source, simulated until the pilot)
+5. Owner report done (docs/40_m37_owner_report.md): plans by collections per chair hour, work referred out and
+   what keeping it would take, when to add hygiene hours, how full each weekday runs, new patients by source
+   (how many, came back, first-year spend)
 
 Pilot readiness, items found so far:
 - Benefits left are an estimate until v2: the plan's max less this office's own claims this plan year (misses
