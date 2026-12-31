@@ -85,11 +85,15 @@ def test_the_text_names_no_procedure_or_price() -> None:
 
 def test_huddle_finds_same_day_openings_live(engine, plan) -> None:
     """The plan starts two days out and is rebuilt nightly, so the huddle finds its own day's openings itself."""
-    day = date.fromisoformat(min(f.date for f in plan.fills if f.reason.startswith("same_day:")))
     with engine.connect() as conn:
         office = conn.execute(
             text("SELECT config FROM sadhana_meta.offices WHERE office_id = :o"), {"o": OFFICE}
         ).scalar_one()
+    with office_session(engine, OFFICE) as conn:
+        in_pms = {r[0] for r in conn.execute(text("SELECT appt_id FROM appointments WHERE status = 'scheduled'"))}
+    # the huddle lists visits in the practice software; one booked by text earlier in the run is not there yet
+    here = [f for f in plan.fills if f.reason.startswith("same_day:")]
+    day = date.fromisoformat(min(f.date for f in here if f.reason.split()[0].removeprefix("same_day:") in in_pms))
     with office_session(engine, OFFICE) as conn:
         sheet = huddle.build(conn, office, day, settings.configs_dir)
         open_items = {r[0] for r in conn.execute(text("SELECT DISTINCT patient_id FROM treatment_plan WHERE status "
