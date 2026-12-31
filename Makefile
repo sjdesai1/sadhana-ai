@@ -1,5 +1,5 @@
 # Shortcuts. Each target is just the docker / python command written next to it.
-.PHONY: setup up down reset ps logs test lint check format cov typecheck audit upgrade economics dagster sim sync db models optimize outreach evals report huddle digest market rebook demo
+.PHONY: setup up down reset ps logs test lint check format cov typecheck audit upgrade economics dagster sim sync db models optimize outreach evals report huddle digest market rebook demo demo-serve
 
 setup:          ## one-time: create .env, the local Python environment and the git hooks
 	@test -f .env || cp .env.example .env
@@ -100,3 +100,7 @@ report:         ## the monthly office report and the return on Sadhana (make out
 # ---- stage 1: demo mode ----
 demo:           ## the whole product on the demo offices, then a start page: outputs/demo/index.html (make up first; make demo o=solo_small_uws)
 	uv run python -m sadhana.demo $(o)
+
+demo-serve:     ## serve the demo pages on this machine only: http://127.0.0.1:8001/demo/index.html (make demo first)
+	@echo "open http://127.0.0.1:8001/demo/index.html  (Ctrl+C to stop)"
+	uv run python -m http.server 8001 --bind 127.0.0.1 --directory outputs

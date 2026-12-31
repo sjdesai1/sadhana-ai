@@ -380,3 +380,32 @@ def test_lab_and_balance_chances() -> None:
         assert 0 < base < p < 1, group
         assert responses.chances(t, group, group, "", cfg, "established") == (base, base)
     assert responses.chances({**t, "left_on": "2026-05-01"}, "lab_ready", "lab_ready", "sms", cfg) == (0.0, 0.0)
+
+
+def test_demo_text_examples_come_from_the_run(engine, pilot) -> None:
+    from sadhana.demo.texts import MAX_LINES, examples
+
+    with office_session(engine, OFFICE) as conn:
+        threads = examples(conn)
+    titles = [t["title"] for t in threads]
+    assert "A cleaning due" in titles
+    for t in threads:
+        assert 1 <= len(t["lines"]) <= MAX_LINES
+        assert t["lines"][0]["who"] == "office"  # every thread starts with the office's message
+
+
+def test_patients_reply_in_their_own_language(engine, pilot) -> None:
+    with office_session(engine, OFFICE) as conn:
+        bodies = [
+            b
+            for (b,) in conn.execute(
+                text(
+                    "SELECT i.body FROM inbound_messages i JOIN patients p ON p.patient_id = i.contact_id "
+                    "WHERE p.language = 'Spanish' AND i.action = 'reply'"
+                )
+            )
+        ]
+    assert bodies, "the group office has Spanish-speaking patients who reply"
+    assert not any(
+        b in ("Yes", "yes", "Sure", "No thanks", "Not right now, thanks", "Thanks!", "Will do") for b in bodies
+    )

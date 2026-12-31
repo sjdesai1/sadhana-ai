@@ -118,8 +118,8 @@ Then demo mode, then pilot readiness, which closes stage 1.
 Demo mode (2 parts):
 1. `make demo`: the whole product on each demo office in pipeline order, and a start page with the report's
    headline and links to the report, huddle sheet and digest: done
-2. The walkthrough for a dentist, the order to show the pages in and what to say about each: after the revenue
-   items below
+2. The walkthrough for a dentist, the order to show the pages in and what to say about each, and real example
+   text threads from the run (docs/41_m38_demo_walkthrough.md): done
 
 Revenue items folded into v1 (one branch each, in order; each measured on the report against a held-back group or
 flagged against not flagged):
